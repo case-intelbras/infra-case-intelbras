@@ -1,4 +1,19 @@
-# Infraestrutura AWS do case Intelbras
+<div class="service-hero" markdown>
+
+<span class="service-eyebrow">CASE INTELBRAS · PLATAFORMA AWS</span>
+
+# Infraestrutura como código
+
+Arquitetura, segurança e operação do ambiente Kubernetes que executa a API do case Intelbras.
+
+[Conheça a arquitetura](architecture.md){ .md-button .md-button--primary }
+[Como operar](operations.md){ .md-button }
+
+<div class="service-stack">
+<span>AWS</span><span>Terraform</span><span>Amazon EKS</span><span>GitHub Actions</span><span>Argo CD</span>
+</div>
+
+</div>
 
 <div class="grid cards" markdown>
 

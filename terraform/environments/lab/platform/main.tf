@@ -50,8 +50,10 @@ module "eks" {
   endpoint_public_access       = local.controlroom.eks.endpoint_public_access
   endpoint_public_access_cidrs = local.api_cidrs
 
-  authentication_mode                      = "API"
-  enable_cluster_creator_admin_permissions = true
+  authentication_mode = "API"
+  # The plan role is declared explicitly below. Letting the EKS module also
+  # create its implicit cluster_creator entry duplicates the same principal.
+  enable_cluster_creator_admin_permissions = false
 
   access_entries = {
     infrastructure_plan = {

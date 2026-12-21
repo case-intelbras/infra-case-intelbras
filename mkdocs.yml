@@ -7,13 +7,28 @@ site_dir: site
 theme:
   name: material
   language: pt
+  font: false
+  logo: assets/images/intelbras.svg
   palette:
     - scheme: default
-      primary: green
-      accent: teal
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Usar tema escuro
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Usar tema claro
   features:
+    - navigation.instant
+    - navigation.instant.progress
     - navigation.sections
     - navigation.top
+    - search.suggest
+    - search.highlight
     - content.code.copy
 nav:
   - Visão geral: index.md
