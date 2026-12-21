@@ -6,9 +6,9 @@
 
 ## Bootstrap inicial
 
-Antes da primeira execução da pipeline, um administrador AWS autorizado deve criar a stack CloudFormation [`bootstrap/github-oidc-state.yaml`](https://github.com/case-intelbras/infra-case-intelbras/blob/main/bootstrap/github-oidc-state.yaml) pelo console. A stack registra o GitHub como provedor OIDC, cria o bucket S3 versionado/encriptado, uma role de plan somente leitura, uma role de apply/destroy, uma role restrita à abertura temporária do endpoint EKS e uma role separada para publicação de imagens. Ela não provisiona VPC, EKS ou outros recursos que gerem custo de laboratório.
+Antes da primeira execução da pipeline, um administrador AWS autorizado deve criar a stack CloudFormation [`bootstrap/github-oidc-state.yaml`](https://github.com/case-intelbras/infra-case-intelbras/blob/main/bootstrap/github-oidc-state.yaml) pelo console. A stack registra o GitHub como provedor OIDC, cria o bucket S3 versionado e criptografado com uma chave KMS customer-managed retida, uma role de plan somente leitura, uma role de apply/destroy, uma role restrita à abertura temporária do endpoint EKS e uma role separada para publicação de imagens. Não provisiona VPC nem EKS; a chave KMS persistente tem cobrança mensal mesmo quando o laboratório é destruído.
 
-No console: selecione `us-east-1`, escolha **Create stack → With new resources (standard)**, carregue o arquivo e reconheça a capacidade `CAPABILITY_NAMED_IAM`. A identidade que cria a stack precisa de permissões administrativas para IAM/OIDC e S3.
+No console: selecione `us-east-1`, escolha **Create stack → With new resources (standard)**, carregue o arquivo e reconheça a capacidade `CAPABILITY_NAMED_IAM`. A identidade que cria a stack precisa de permissões administrativas para IAM/OIDC, S3 e KMS.
 
 Revise os parâmetros `GitHubOwner`, `InfrastructureRepository`, `ApplicationRepository`, `MainBranch`, `ECRRepositoryName` e `EKSClusterName` antes de criar a stack. Os padrões assumem `case-intelbras/infra-case-intelbras` e `case-intelbras/app-case-intelbras`. Guarde os outputs das roles e do bucket; não compartilhe credenciais, pois a autenticação usa OIDC. Atualize `terraform.backend.bucket_name` no `controlroom.yaml` com o nome de bucket retornado. O bucket tem `DeletionPolicy: Retain` e deve permanecer fora do ciclo de destruição do laboratório.
 
@@ -50,6 +50,7 @@ Planos Terraform podem conter dados sensíveis. Devem ser artifacts privados, co
 
 ## Acesso a interfaces
 
+- Para chamar a API da aplicação no Postman, use `http://<hostname-do-ALB>/<rota-da-aplicação>`. O hostname aparece no campo `ADDRESS` de `kubectl get ingress -n <namespace-da-aplicação>` depois que o Argo CD sincronizar o Ingress. O ALB é público e atende HTTP na porta 80 para demonstração; o endpoint do control plane do EKS pode continuar fechado ao público. Não envie tokens nem dados sensíveis por essa URL.
 - Argo CD, Grafana e Prometheus não têm ingress público. `kubectl port-forward` só funciona a partir de uma máquina com acesso ao endpoint privado ou enquanto o acesso público temporário do runner estiver aberto; o workflow fecha esse acesso ao terminar. Como runners GitHub-hosted padrão são efêmeros, esta configuração não oferece uma sessão interativa confiável para port-forward local. Para demonstrações interativas, use um runner de acesso na VPC ou planeje uma janela aprovada que permita temporariamente o IP do operador, seguida de remoção. Não versionar senha administrativa.
 - O acesso Kubernetes exige IAM e autorização EKS/RBAC. Em produção, usar endpoint privado e executar operações a partir de rede confiável, como runner privado na VPC. O endpoint público do laboratório fica desabilitado após cada workflow.
 

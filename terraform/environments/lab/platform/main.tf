@@ -94,6 +94,25 @@ module "eks" {
     }
   }
 
+  node_security_group_additional_rules = {
+    egress_all = {
+      description = "HTTPS egress for EKS, image pulls, and external APIs through NAT"
+      protocol    = "tcp"
+      from_port   = 443
+      to_port     = 443
+      type        = "egress"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+    egress_self_all = {
+      description = "Node-to-node traffic for Kubernetes workloads"
+      protocol    = "-1"
+      from_port   = 0
+      to_port     = 0
+      type        = "egress"
+      self        = true
+    }
+  }
+
   tags = local.tags
 }
 

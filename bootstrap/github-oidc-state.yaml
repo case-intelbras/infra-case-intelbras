@@ -53,6 +53,29 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
+  TerraformStateKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Customer-managed KMS key for the persistent Terraform state bucket.
+      EnableKeyRotation: true
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableAccountIAMPolicies
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: kms:*
+            Resource: '*'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: ManagedBy
+          Value: CloudFormation
+
   TerraformStateBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -70,7 +93,9 @@ Resources:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt TerraformStateKey.Arn
+            BucketKeyEnabled: true
       VersioningConfiguration:
         Status: Enabled
       Tags:
@@ -226,6 +251,12 @@ Resources:
                   - s3:PutObject
                   - s3:DeleteObject
                 Resource: !Sub '${TerraformStateBucket.Arn}/*'
+              - Sid: UseTerraformStateKey
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                Resource: !GetAtt TerraformStateKey.Arn
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -297,6 +328,12 @@ Resources:
                   - s3:ListBucket
                   - s3:GetBucketLocation
                 Resource: !GetAtt TerraformStateBucket.Arn
+              - Sid: UseTerraformStateKey
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                Resource: !GetAtt TerraformStateKey.Arn
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -390,6 +427,9 @@ Outputs:
   TerraformStateBucketName:
     Description: Persistent, versioned Terraform state bucket. Keep this bucket.
     Value: !Ref TerraformStateBucket
+  TerraformStateKeyArn:
+    Description: Retained customer-managed KMS key for Terraform state encryption.
+    Value: !GetAtt TerraformStateKey.Arn
   InfrastructurePlanRoleArn:
     Description: Read-only role ARN used to create and inspect Terraform plans.
     Value: !GetAtt InfrastructurePlanRole.Arn

@@ -11,6 +11,8 @@
 
 ## Segredos
 
+O bucket persistente do Terraform state usa SSE-KMS com uma chave customer-managed de rotação automática. A chave e o bucket têm política `Retain` para impedir perda acidental do state; as roles plan e apply têm apenas as permissões KMS necessárias ao backend.
+
 Token da API Intelbras é armazenado em Parameter Store `SecureString`, por exemplo `/intelbras/lab/api/token`. O Terraform cria a role e a associação Pod Identity da service account, mas não grava o parâmetro: o valor é inserido por mecanismo seguro independente do Terraform. Até essa inserção, a aplicação não conseguirá autenticar. O valor não deve existir em YAML, manifests, logs, outputs, plano ou state. O SDK da aplicação usa credenciais temporárias do Pod Identity.
 
 O Argo CD não recebe credenciais de repositório privado versionadas. Quando o repositório da aplicação for privado, a credencial deve ser provisionada por segredo protegido fora do Git e limitada ao repositório de leitura.
@@ -21,6 +23,7 @@ O Argo CD não recebe credenciais de repositório privado versionadas. Quando o 
 - A API do EKS tem endpoint privado habilitado. O workflow habilita acesso público temporário somente para o `/32` do runner GitHub-hosted ativo e desabilita esse acesso no cleanup. O acesso Kubernetes também exige IAM e RBAC.
 - O cleanup `if: always()` cobre falhas normais de etapa, mas cancelamento forçado ou perda do runner pode impedir a limpeza; nesse caso, o endpoint pode permanecer público restrito ao último `/32`. Verifique e feche o acesso no próximo workflow. O plano de produção deve usar endpoint privado e runner dentro da VPC.
 - O ALB atende HTTP somente para demonstração e tráfego sem informação sensível. Produção requer HTTPS do cliente ao ALB, certificado e gestão de domínio/certificado.
+- O SG dos nodes permite HTTPS de saída para endpoints EKS/ECR e APIs externas via NAT, além de tráfego entre nodes limitado ao próprio SG. Não mantém saída irrestrita em todas as portas.
 - Security Groups devem aceitar somente tráfego necessário entre ALB, nodes e endpoint do cluster.
 - WAF usa regras AWS Managed Rules e rate-based rule configurável. Começar em modo que permita observar falsos positivos antes de regras mais restritivas.
 - A flag `destroy` não desliga recursos por `count`; muda apenas o fluxo de pipeline.

@@ -49,5 +49,6 @@ jobs:
           scan-type: config
           scan-ref: .
           version: v0.77.0
+          skip-dirs: "**/.terraform"
           severity: HIGH,CRITICAL
           exit-code: "1"
