@@ -61,7 +61,7 @@ resource "helm_release" "argocd_application" {
         namespace  = "argocd"
         finalizers = ["resources-finalizer.argocd.argoproj.io"]
         project    = "default"
-        source     = {
+        source = {
           repoURL        = local.controlroom.application.repository_url
           targetRevision = local.controlroom.github.application_branch
           path           = local.controlroom.application.manifests_path

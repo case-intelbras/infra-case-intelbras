@@ -55,14 +55,14 @@ module "eks" {
 
   access_entries = {
     infrastructure_plan = {
-      principal_arn       = data.aws_iam_role.infrastructure_plan.arn
+      principal_arn = data.aws_iam_role.infrastructure_plan.arn
       policy_associations = {
         view = {
           policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
           access_scope = { type = "cluster" }
         }
         helm_release_secrets = {
-          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSSecretReaderPolicy"
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSSecretReaderPolicy"
           access_scope = {
             type       = "namespace"
             namespaces = ["kube-system", "argocd", "monitoring"]
@@ -106,7 +106,7 @@ module "waf" {
   scope                        = "REGIONAL"
   default_action               = "allow"
   create_logging_configuration = false
-  visibility_config            = {
+  visibility_config = {
     cloudwatch_metrics_enabled = true
     metric_name                = "${local.controlroom.project}-${local.controlroom.environment}-waf"
     sampled_requests_enabled   = true
@@ -115,7 +115,7 @@ module "waf" {
     common_rules = {
       priority        = 10
       override_action = "none"
-      statement       = {
+      statement = {
         managed_rule_group_statement = {
           name        = "AWSManagedRulesCommonRuleSet"
           vendor_name = "AWS"
@@ -123,8 +123,8 @@ module "waf" {
       }
     }
     rate_limit = {
-      priority  = 20
-      action    = "block"
+      priority = 20
+      action   = "block"
       statement = {
         rate_based_statement = {
           limit              = local.controlroom.security.waf_rate_limit
