@@ -178,6 +178,26 @@ Resources:
                   - tag:UntagResources
                   - sts:GetCallerIdentity
                 Resource: '*'
+              - Sid: ManageEKSClusterCloudWatchLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:DeleteLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:TagResource
+                  - logs:UntagResource
+                  - logs:ListTagsForResource
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/eks/${EKSClusterName}/cluster'
+              - Sid: DescribeCloudWatchLogGroupsForTerraform
+                Effect: Allow
+                Action:
+                  - logs:DescribeLogGroups
+                Resource: '*'
+              - Sid: TagCloudWatchLogsDuringEKSClusterCreation
+                Effect: Allow
+                Action:
+                  - logs:TagResource
+                Resource: '*'
               - Sid: ManagePersistentApplicationRepository
                 Effect: Allow
                 Action:
@@ -232,6 +252,21 @@ Resources:
                   - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/intelbras-*'
                   - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/intelbras-eks-*'
                   - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/intelbras-*'
+              - Sid: ManageEKSClusterOIDCProvider
+                Effect: Allow
+                Action:
+                  - iam:CreateOpenIDConnectProvider
+                Resource: '*'
+              - Sid: ManageEKSClusterOIDCProviderLifecycle
+                Effect: Allow
+                Action:
+                  - iam:DeleteOpenIDConnectProvider
+                  - iam:GetOpenIDConnectProvider
+                  - iam:ListOpenIDConnectProviderTags
+                  - iam:TagOpenIDConnectProvider
+                  - iam:UntagOpenIDConnectProvider
+                  - iam:UpdateOpenIDConnectProviderThumbprint
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/oidc.eks.${AWS::Region}.amazonaws.com/id/*'
               - Sid: PassProjectRolesToAWSWorkloads
                 Effect: Allow
                 Action: iam:PassRole
@@ -296,6 +331,7 @@ Resources:
                 Effect: Allow
                 Action:
                   - kms:CancelKeyDeletion
+                  - kms:CreateGrant
                   - kms:DescribeKey
                   - kms:DisableKeyRotation
                   - kms:EnableKeyRotation
@@ -373,9 +409,15 @@ Resources:
                   - ecr:ListTagsForResource
                   - iam:Get*
                   - iam:List*
+                  - logs:DescribeLogGroups
                   - tag:GetResources
                   - sts:GetCallerIdentity
                 Resource: '*'
+              - Sid: ReadEKSClusterCloudWatchLogGroupTags
+                Effect: Allow
+                Action:
+                  - logs:ListTagsForResource
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/eks/${EKSClusterName}/cluster'
               - Sid: ReadTerraformState
                 Effect: Allow
                 Action:
