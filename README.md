@@ -6,7 +6,7 @@ Repositório de infraestrutura como código para o case DevOps. A documentação
 
 `terraform apply` e `terraform destroy` são exclusivos do workflow manual **Infrastructure lifecycle** do GitHub Actions, com OIDC, verificação da conta configurada e aprovação por GitHub Environment. Não executar essas operações localmente. Pull Requests validam código e nunca aplicam mudanças.
 
-Antes de executar o workflow, substitua o ID sentinela da conta em [`controlroom.yaml`](controlroom.yaml), configure o bootstrap/OIDC e proteja os GitHub Environments `infrastructure-apply` e `infrastructure-destroy` com revisores obrigatórios. O repositório da aplicação ainda precisa publicar manifests no caminho `kubernetes` antes de habilitar o sync do Argo CD.
+Antes de executar o workflow, confirme que o ID da conta em [`controlroom.yaml`](controlroom.yaml) corresponde à conta AWS configurada no bootstrap/OIDC e proteja os GitHub Environments `infrastructure-apply` e `infrastructure-destroy` com revisores obrigatórios. O repositório da aplicação ainda precisa publicar manifests no caminho `kubernetes` antes de habilitar o sync do Argo CD.
 
 O bootstrap inicial pode ser criado com o template [`bootstrap/github-oidc-state.yaml`](bootstrap/github-oidc-state.yaml). Ele cria OIDC, bucket persistente de state e roles OIDC separadas para infraestrutura e push da aplicação no ECR; não cria a VPC nem o EKS.
 

@@ -3,7 +3,7 @@ environment: lab
 destroy: false
 
 aws:
-  account_id: "000000000000" # Substitua pelo ID real da conta antes de executar a pipeline.
+  account_id: "231000399059"
   region: us-east-1
   availability_zones:
     - us-east-1a
@@ -88,7 +88,7 @@ iam:
 
 terraform:
   backend:
-    bucket_name: "intelbras-case-tfstate-000000000000-us-east-1"
+    bucket_name: "intelbras-case-tfstate-231000399059-us-east-1"
     region: us-east-1
     use_lockfile: true
   state_keys:
