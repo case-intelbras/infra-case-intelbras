@@ -50,5 +50,6 @@ jobs:
           scan-ref: .
           version: v0.77.0
           skip-dirs: "**/.terraform"
+          trivyignores: .trivyignore.yaml
           severity: HIGH,CRITICAL
           exit-code: "1"
