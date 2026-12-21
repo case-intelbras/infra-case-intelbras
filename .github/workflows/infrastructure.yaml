@@ -113,6 +113,7 @@ jobs:
           STATE_KEY: ${{ steps.config.outputs.platform_key }}
           AWS_REGION: ${{ steps.config.outputs.region }}
           DESTROY: ${{ steps.config.outputs.destroy }}
+          RUNNER_PUBLIC_CIDR: ${{ steps.runner_ip.outputs.runner_public_cidr }}
         run: |
           terraform -chdir=terraform/environments/lab/platform init -input=false \
             -backend-config="bucket=$STATE_BUCKET" -backend-config="key=$STATE_KEY" \
@@ -121,7 +122,7 @@ jobs:
           if [ "$DESTROY" = "true" ]; then
             terraform -chdir=terraform/environments/lab/platform plan -destroy -input=false -out="$GITHUB_WORKSPACE/platform.tfplan"
           else
-            terraform -chdir=terraform/environments/lab/platform plan -input=false -out="$GITHUB_WORKSPACE/platform.tfplan"
+            TF_VAR_runner_public_cidr="$RUNNER_PUBLIC_CIDR" terraform -chdir=terraform/environments/lab/platform plan -input=false -out="$GITHUB_WORKSPACE/platform.tfplan"
           fi
           terraform -chdir=terraform/environments/lab/platform show -no-color "$GITHUB_WORKSPACE/platform.tfplan" | tee "$GITHUB_WORKSPACE/platform-plan.txt"
       - name: Gerar plano do ECR persistente
