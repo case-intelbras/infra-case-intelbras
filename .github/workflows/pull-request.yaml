@@ -20,6 +20,9 @@ jobs:
       - run: pip install -r scripts/requirements.txt
       - name: Validate Control Room
         run: python scripts/validate_controlroom.py --allow-placeholders
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.10.5
       - name: Terraform format
         run: terraform fmt -check -recursive terraform bootstrap
       - name: Terraform init and validate (offline backend)
