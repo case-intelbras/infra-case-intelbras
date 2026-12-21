@@ -29,18 +29,18 @@ resource "helm_release" "metrics_server" {
 }
 
 resource "helm_release" "argocd" {
-  count      = local.controlroom.components.argocd ? 1 : 0
-  name       = "argocd"
-  repository = "https://argoproj.github.io/argo-helm"
-  chart      = "argo-cd"
-  version    = local.controlroom.versions.argocd_chart
-  namespace  = "argocd"
+  count            = local.controlroom.components.argocd ? 1 : 0
+  name             = "argocd"
+  repository       = "https://argoproj.github.io/argo-helm"
+  chart            = "argo-cd"
+  version          = local.controlroom.versions.argocd_chart
+  namespace        = "argocd"
   create_namespace = true
-  wait       = true
-  timeout    = 900
+  wait             = true
+  timeout          = 900
 
   values = [yamlencode({
-    server = { service = { type = "ClusterIP" } }
+    server  = { service = { type = "ClusterIP" } }
     configs = { params = { "server.insecure" = true } }
   })]
 }
@@ -61,7 +61,7 @@ resource "helm_release" "argocd_application" {
         namespace  = "argocd"
         finalizers = ["resources-finalizer.argocd.argoproj.io"]
         project    = "default"
-        source = {
+        source     = {
           repoURL        = local.controlroom.application.repository_url
           targetRevision = local.controlroom.github.application_branch
           path           = local.controlroom.application.manifests_path
@@ -71,7 +71,7 @@ resource "helm_release" "argocd_application" {
           namespace = local.controlroom.application.namespace
         }
         syncPolicy = {
-          automated = { prune = true, selfHeal = true }
+          automated   = { prune = true, selfHeal = true }
           syncOptions = ["CreateNamespace=true"]
         }
       }
@@ -82,21 +82,21 @@ resource "helm_release" "argocd_application" {
 }
 
 resource "helm_release" "monitoring" {
-  count      = local.controlroom.components.prometheus ? 1 : 0
-  name       = "monitoring"
-  repository = "https://prometheus-community.github.io/helm-charts"
-  chart      = "kube-prometheus-stack"
-  version    = local.controlroom.versions.kube_prometheus_stack_chart
-  namespace  = "monitoring"
+  count            = local.controlroom.components.prometheus ? 1 : 0
+  name             = "monitoring"
+  repository       = "https://prometheus-community.github.io/helm-charts"
+  chart            = "kube-prometheus-stack"
+  version          = local.controlroom.versions.kube_prometheus_stack_chart
+  namespace        = "monitoring"
   create_namespace = true
-  wait       = true
-  timeout    = 1200
+  wait             = true
+  timeout          = 1200
 
   values = [yamlencode({
     grafana = {
-      enabled = local.controlroom.components.grafana
+      enabled     = local.controlroom.components.grafana
       persistence = { enabled = local.controlroom.observability.grafana_persistence }
-      resources = { requests = { cpu = "50m", memory = "128Mi" }, limits = { cpu = "250m", memory = "256Mi" } }
+      resources   = { requests = { cpu = "50m", memory = "128Mi" }, limits = { cpu = "250m", memory = "256Mi" } }
     }
     prometheus = {
       prometheusSpec = {
@@ -104,8 +104,8 @@ resource "helm_release" "monitoring" {
         resources = { requests = { cpu = "100m", memory = "256Mi" }, limits = { cpu = "500m", memory = "512Mi" } }
       }
     }
-    alertmanager = { enabled = true }
-    nodeExporter = { resources = { requests = { cpu = "25m", memory = "32Mi" } } }
+    alertmanager     = { enabled = true }
+    nodeExporter     = { resources = { requests = { cpu = "25m", memory = "32Mi" } } }
     kubeStateMetrics = { resources = { requests = { cpu = "25m", memory = "64Mi" } } }
   })]
 

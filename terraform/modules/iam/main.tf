@@ -50,17 +50,17 @@ variable "load_balancer_controller_role_name" {
 }
 
 resource "aws_iam_role" "application" {
-  count = var.enabled ? 1 : 0
-  name  = var.role_name
+  count              = var.enabled ? 1 : 0
+  name               = var.role_name
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "pods.eks.amazonaws.com" }
-      Action = ["sts:AssumeRole", "sts:TagSession"]
+      Action    = ["sts:AssumeRole", "sts:TagSession"]
       Condition = {
         StringEquals = { "aws:SourceAccount" = var.account_id }
-        ArnEquals = {
+        ArnEquals    = {
           "aws:SourceArn" = "arn:aws:eks:${var.region}:${var.account_id}:cluster/${var.cluster_name}"
         }
       }
@@ -78,17 +78,17 @@ resource "aws_eks_pod_identity_association" "application" {
 }
 
 resource "aws_iam_role" "load_balancer_controller" {
-  count = var.load_balancer_controller_enabled ? 1 : 0
-  name  = var.load_balancer_controller_role_name
+  count              = var.load_balancer_controller_enabled ? 1 : 0
+  name               = var.load_balancer_controller_role_name
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "pods.eks.amazonaws.com" }
-      Action = ["sts:AssumeRole", "sts:TagSession"]
+      Action    = ["sts:AssumeRole", "sts:TagSession"]
       Condition = {
         StringEquals = { "aws:SourceAccount" = var.account_id }
-        ArnEquals = {
+        ArnEquals    = {
           "aws:SourceArn" = "arn:aws:eks:${var.region}:${var.account_id}:cluster/${var.cluster_name}"
         }
       }

@@ -50,26 +50,19 @@ module "eks" {
   endpoint_public_access       = local.controlroom.eks.endpoint_public_access
   endpoint_public_access_cidrs = local.api_cidrs
 
-  authentication_mode = "API"
+  authentication_mode                      = "API"
   enable_cluster_creator_admin_permissions = true
 
   access_entries = {
     infrastructure_plan = {
-      principal_arn = data.aws_iam_role.infrastructure_plan.arn
+      principal_arn       = data.aws_iam_role.infrastructure_plan.arn
       policy_associations = {
         view = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
+          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
           access_scope = { type = "cluster" }
         }
         helm_release_secrets = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSSecretReaderPolicy"
-          access_scope = {
-            type       = "namespace"
-            namespaces = ["kube-system", "argocd", "monitoring"]
-          }
-        }
-        helm_release_secrets = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSSecretReaderPolicy"
+          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSSecretReaderPolicy"
           access_scope = {
             type       = "namespace"
             namespaces = ["kube-system", "argocd", "monitoring"]
@@ -83,8 +76,8 @@ module "eks" {
     vpc-cni = {
       before_compute = true
     }
-    coredns    = {}
-    kube-proxy = {}
+    coredns                = {}
+    kube-proxy             = {}
     eks-pod-identity-agent = {}
   }
 
@@ -109,20 +102,20 @@ module "waf" {
   source  = "terraform-aws-modules/wafv2/aws"
   version = "5.0.0"
 
-  name        = "${local.controlroom.project}-${local.controlroom.environment}"
-  scope       = "REGIONAL"
-  default_action = "allow"
+  name                         = "${local.controlroom.project}-${local.controlroom.environment}"
+  scope                        = "REGIONAL"
+  default_action               = "allow"
   create_logging_configuration = false
-  visibility_config = {
+  visibility_config            = {
     cloudwatch_metrics_enabled = true
     metric_name                = "${local.controlroom.project}-${local.controlroom.environment}-waf"
     sampled_requests_enabled   = true
   }
   rules = {
     common_rules = {
-      priority = 10
+      priority        = 10
       override_action = "none"
-      statement = {
+      statement       = {
         managed_rule_group_statement = {
           name        = "AWSManagedRulesCommonRuleSet"
           vendor_name = "AWS"
@@ -130,8 +123,8 @@ module "waf" {
       }
     }
     rate_limit = {
-      priority = 20
-      action   = "block"
+      priority  = 20
+      action    = "block"
       statement = {
         rate_based_statement = {
           limit              = local.controlroom.security.waf_rate_limit
@@ -146,14 +139,14 @@ module "waf" {
 module "application_iam" {
   source = "../../../modules/iam"
 
-  enabled         = local.controlroom.security.parameter_store && local.controlroom.security.workload_identity == "pod_identity"
-  role_name       = "${local.controlroom.project}-${local.controlroom.environment}-application"
-  account_id      = local.controlroom.aws.account_id
-  region          = local.controlroom.aws.region
-  cluster_name    = module.eks.cluster_name
-  namespace       = local.controlroom.application.namespace
-  service_account = local.controlroom.application.service_account
-  tags            = local.tags
+  enabled                            = local.controlroom.security.parameter_store && local.controlroom.security.workload_identity == "pod_identity"
+  role_name                          = "${local.controlroom.project}-${local.controlroom.environment}-application"
+  account_id                         = local.controlroom.aws.account_id
+  region                             = local.controlroom.aws.region
+  cluster_name                       = module.eks.cluster_name
+  namespace                          = local.controlroom.application.namespace
+  service_account                    = local.controlroom.application.service_account
+  tags                               = local.tags
   load_balancer_controller_enabled   = local.controlroom.components.alb_controller
   load_balancer_controller_role_name = "${local.controlroom.naming.cluster_name}-load-balancer-controller"
 }
@@ -161,11 +154,11 @@ module "application_iam" {
 module "parameter_store" {
   source = "../../../modules/parameter-store"
 
-  enabled       = local.controlroom.security.parameter_store
-  account_id    = local.controlroom.aws.account_id
-  region        = local.controlroom.aws.region
+  enabled        = local.controlroom.security.parameter_store
+  account_id     = local.controlroom.aws.account_id
+  region         = local.controlroom.aws.region
   parameter_path = local.controlroom.security.parameter_path
-  role_name = "${local.controlroom.project}-${local.controlroom.environment}-application"
-  tags      = local.tags
-  depends_on = [module.application_iam]
+  role_name      = "${local.controlroom.project}-${local.controlroom.environment}-application"
+  tags           = local.tags
+  depends_on     = [module.application_iam]
 }
