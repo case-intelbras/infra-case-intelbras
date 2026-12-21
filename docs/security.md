@@ -27,5 +27,5 @@ O Argo CD não recebe credenciais de repositório privado versionadas. Quando o 
 
 ## CI e revisão
 
-Pull Requests executam validação YAML, Gitleaks, terraform fmt/validate, TFLint e scanner IaC sem credenciais privilegiadas e sem Apply. Configurar branch protection, revisão obrigatória e secret scanning/push protection do GitHub quando disponíveis. Actions são fixadas por SHA; atualizações devem passar por revisão.
+Pull Requests executam validação YAML, Gitleaks CLI, terraform fmt/validate, TFLint e scanner IaC sem credenciais privilegiadas e sem Apply. O scanner usa a imagem oficial do Gitleaks fixada por digest e percorre o histórico Git completo, sem depender da licença do wrapper `gitleaks-action`. Configurar branch protection, revisão obrigatória e secret scanning/push protection do GitHub quando disponíveis. Actions são fixadas por SHA; imagens de ferramentas são fixadas por digest; atualizações devem passar por revisão.
 
