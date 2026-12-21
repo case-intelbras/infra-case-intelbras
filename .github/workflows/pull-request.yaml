@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: ["**"]
 
 permissions:
   contents: read
@@ -53,3 +53,28 @@ jobs:
           trivyignores: .trivyignore.yaml
           severity: HIGH,CRITICAL
           exit-code: "1"
+
+  create-pull-request:
+    needs: validate
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Open a PR when this branch has no open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+        run: |
+          open_pr_count=$(gh pr list --base main --head "$SOURCE_BRANCH" --state open --json number --jq 'length')
+          if [ "$open_pr_count" -eq 0 ]; then
+            gh pr create \
+              --base main \
+              --head "$SOURCE_BRANCH" \
+              --title "Changes from $SOURCE_BRANCH" \
+              --body "This pull request was opened automatically after the branch passed infrastructure validation."
+          else
+            echo "An open pull request already exists for $SOURCE_BRANCH; no duplicate was created."
+          fi

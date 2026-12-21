@@ -50,6 +50,11 @@ flowchart TB
 ```mermaid
 flowchart LR
   PR[Pull Request] --> Validate[YAML, Gitleaks, fmt, validate, TFLint, IaC scan]
+  Push[Push para qualquer branch] --> Validate
+  Validate --> HasPR{Push em branch fora de main sem PR aberto?}
+  HasPR -->|sim| CreatePR[Abre PR para main]
+  HasPR -->|não| Review
+  CreatePR --> Review
   Validate --> Review[Revisão e merge]
   Review -. sem apply .-> Main[Branch principal]
   Main --> Manual[workflow_dispatch manual]

@@ -6,11 +6,9 @@
 
 ## Bootstrap inicial
 
-Antes da primeira execução da pipeline, um administrador AWS autorizado deve criar a stack CloudFormation [`bootstrap/github-oidc-state.yaml`](https://github.com/case-intelbras/infra-case-intelbras/blob/main/bootstrap/github-oidc-state.yaml) pelo console. A stack registra o GitHub como provedor OIDC, cria o bucket S3 versionado e criptografado com uma chave KMS customer-managed retida, uma role de plan somente leitura, uma role de apply/destroy, uma role restrita à abertura temporária do endpoint EKS e uma role separada para publicação de imagens. Não provisiona VPC nem EKS; a chave KMS persistente tem cobrança mensal mesmo quando o laboratório é destruído.
+O bootstrap da conta pessoal `231000399059` é uma stack CloudFormation separada do ciclo de vida do laboratório. Ela fornece o OIDC do GitHub, state S3/KMS e roles separadas para plan, apply, acesso temporário ao endpoint EKS e publicação no ECR. Não cria VPC nem EKS. Crie a stack uma vez pelo console em `us-east-1`, usando [`bootstrap/github-oidc-state.yaml`](https://github.com/case-intelbras/infra-case-intelbras/blob/main/bootstrap/github-oidc-state.yaml) e a capacidade `CAPABILITY_NAMED_IAM`. A identidade que cria a stack precisa de permissões para IAM/OIDC, S3 e KMS.
 
-No console: selecione `us-east-1`, escolha **Create stack → With new resources (standard)**, carregue o arquivo e reconheça a capacidade `CAPABILITY_NAMED_IAM`. A identidade que cria a stack precisa de permissões administrativas para IAM/OIDC, S3 e KMS.
-
-Revise os parâmetros `GitHubOwner`, `InfrastructureRepository`, `ApplicationRepository`, `MainBranch`, `ECRRepositoryName` e `EKSClusterName` antes de criar a stack. Os padrões assumem `case-intelbras/infra-case-intelbras` e `case-intelbras/app-case-intelbras`. Guarde os outputs das roles e do bucket; não compartilhe credenciais, pois a autenticação usa OIDC. Atualize `terraform.backend.bucket_name` no `controlroom.yaml` com o nome de bucket retornado. O bucket tem `DeletionPolicy: Retain` e deve permanecer fora do ciclo de destruição do laboratório.
+Os outputs da stack incluem bucket e ARNs das roles. O nome do bucket já corresponde ao `controlroom.yaml`: `intelbras-case-tfstate-231000399059-us-east-1`. O bucket e a chave KMS têm `DeletionPolicy: Retain` e não são removidos ao destruir o laboratório nem ao excluir a stack; a remoção completa exigirá um procedimento de teardown separado, após preservar o state. A chave KMS continua gerando custo enquanto existir.
 
 A role de infraestrutura permite ações amplas nos serviços necessários ao Terraform e criação/gestão de roles IAM com prefixo `intelbras-*`, além do acesso ao state. Isso evita `AdministratorAccess`, mas ainda é uma permissão forte para a conta; use uma conta dedicada ao case e revise as permissões antes de criar a stack. A role ECR da aplicação só pode obter token ECR e publicar no repositório configurado.
 
@@ -18,7 +16,7 @@ Configurar no GitHub os Environments `infrastructure-apply` e `infrastructure-de
 
 ## Configurar o control room
 
-1. Atualize `aws.account_id` com a conta AWS alvo.
+1. Confirme que `aws.account_id` é `231000399059` e corresponde à conta AWS configurada no bootstrap.
 2. O workflow descobre o IPv4 de saída do runner atual e permite somente esse `/32` durante o job; não configure CIDR amplo no YAML.
 3. O repositório configurado é `case-intelbras/app-case-intelbras`; confirme que ele contém manifests no caminho `kubernetes` antes de habilitar `application.gitops_enabled`.
 4. Revise região, AZs, CIDRs, tamanhos, versões e dependências.
