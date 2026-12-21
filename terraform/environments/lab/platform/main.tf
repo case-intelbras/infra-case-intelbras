@@ -100,7 +100,7 @@ module "eks" {
 module "waf" {
   count   = local.controlroom.components.waf ? 1 : 0
   source  = "terraform-aws-modules/wafv2/aws"
-  version = "5.0.0"
+  version = "2.1.0"
 
   name                         = "${local.controlroom.project}-${local.controlroom.environment}"
   scope                        = "REGIONAL"

@@ -25,10 +25,12 @@ jobs:
           terraform_version: 1.10.5
       - name: Terraform format
         run: terraform fmt -check -recursive terraform bootstrap
-      - name: Terraform init and validate (offline backend)
+      - name: Terraform init and validate all roots (offline backend)
         run: |
-          terraform -chdir=terraform/environments/lab/platform init -backend=false
-          terraform -chdir=terraform/environments/lab/platform validate
+          for root in platform addons persistent; do
+            terraform -chdir="terraform/environments/lab/$root" init -backend=false -lockfile=readonly
+            terraform -chdir="terraform/environments/lab/$root" validate
+          done
       - name: TFLint
         uses: terraform-linters/setup-tflint@19a52fbac37dacb22a09518e4ef6ee234f2d4987 # v4.0.0
       - run: tflint --init && tflint --recursive
