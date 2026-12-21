@@ -1,0 +1,16 @@
+:root {
+  --intelbras-green: #00a859;
+  --intelbras-deep-green: #007a53;
+  --intelbras-teal: #006b68;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: var(--intelbras-green);
+  --md-primary-fg-color--dark: var(--intelbras-deep-green);
+  --md-accent-fg-color: var(--intelbras-teal);
+}
+
+.md-header { background: linear-gradient(110deg, #007a53, #00a859 62%, #00a58a); }
+.md-typeset h1 { color: var(--intelbras-deep-green); font-weight: 700; }
+.md-typeset a { color: var(--intelbras-deep-green); }
+.md-typeset .admonition, .md-typeset details { border-color: var(--intelbras-green); }

@@ -1,0 +1,404 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  One-time foundation for the Intelbras case: GitHub Actions OIDC, protected
+  Terraform state storage, an infrastructure lifecycle role, and a separate
+  application ECR publisher role. Does not create the EKS/VPC lab environment.
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Default: case-intelbras
+    Description: GitHub user or organization that owns both repositories.
+    AllowedPattern: '^[A-Za-z0-9-]+$'
+  InfrastructureRepository:
+    Type: String
+    Default: infra-case-intelbras
+    Description: Repository that contains this infrastructure project.
+    AllowedPattern: '^[A-Za-z0-9._-]+$'
+  ApplicationRepository:
+    Type: String
+    Default: app-case-intelbras
+    Description: Repository that builds and pushes the application image.
+    AllowedPattern: '^[A-Za-z0-9._-]+$'
+  MainBranch:
+    Type: String
+    Default: main
+    Description: Protected branch allowed to request AWS credentials.
+    AllowedPattern: '^[A-Za-z0-9._/-]+$'
+  ECRRepositoryName:
+    Type: String
+    Default: intelbras-app
+    Description: Existing or future private ECR repository name.
+    AllowedPattern: '^[a-z0-9]+(?:[._/-][a-z0-9]+)*$'
+  EKSClusterName:
+    Type: String
+    Default: intelbras-eks
+    Description: EKS cluster whose public API access is temporarily adjusted for the runner.
+    AllowedPattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$'
+  ProjectName:
+    Type: String
+    Default: intelbras-case
+    AllowedPattern: '^[a-z0-9-]+$'
+
+Resources:
+  GitHubActionsOIDCProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  TerraformStateBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${ProjectName}-tfstate-${AWS::AccountId}-${AWS::Region}'
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: bootstrap
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  TerraformStateBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TerraformStateBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt TerraformStateBucket.Arn
+              - !Sub '${TerraformStateBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  InfrastructureApplyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: intelbras-case-infrastructure-apply
+      Description: GitHub Actions role for approved Terraform apply and destroy operations.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: GitHubActionsOIDC
+            Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOIDCProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:ref: !Sub 'refs/heads/${MainBranch}'
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${GitHubOwner}/${InfrastructureRepository}:environment:infrastructure-apply'
+                  - !Sub 'repo:${GitHubOwner}/${InfrastructureRepository}:environment:infrastructure-destroy'
+      Policies:
+        - PolicyName: intelbras-case-lifecycle
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: TerraformServiceManagement
+                Effect: Allow
+                Action:
+                  - ec2:*
+                  - eks:*
+                  - wafv2:*
+                  - tag:GetResources
+                  - tag:TagResources
+                  - tag:UntagResources
+                  - sts:GetCallerIdentity
+                Resource: '*'
+              - Sid: ManagePersistentApplicationRepository
+                Effect: Allow
+                Action:
+                  - ecr:CreateRepository
+                  - ecr:DeleteRepository
+                  - ecr:DescribeImages
+                  - ecr:DescribeRepositories
+                  - ecr:GetLifecyclePolicy
+                  - ecr:PutImageScanningConfiguration
+                  - ecr:PutImageTagMutability
+                  - ecr:PutLifecyclePolicy
+                  - ecr:DeleteLifecyclePolicy
+                  - ecr:ListTagsForResource
+                  - ecr:TagResource
+                  - ecr:UntagResource
+                Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${ECRRepositoryName}'
+              - Sid: ReadIAMMetadata
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:ListPolicies
+                  - iam:ListPolicyVersions
+                  - iam:ListRolePolicies
+                  - iam:ListRoles
+                  - iam:GetPolicy
+                  - iam:GetPolicyVersion
+                  - iam:GenerateServiceLastAccessedDetails
+                  - iam:GetServiceLastAccessedDetails
+                Resource: '*'
+              - Sid: ManageProjectRolesAndPolicies
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:CreatePolicy
+                  - iam:DeletePolicy
+                  - iam:CreatePolicyVersion
+                  - iam:DeletePolicyVersion
+                  - iam:TagPolicy
+                  - iam:UntagPolicy
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/intelbras-*'
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/intelbras-eks-*'
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/intelbras-*'
+              - Sid: PassProjectRolesToAWSWorkloads
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/intelbras-*'
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/intelbras-eks-*'
+                Condition:
+                  StringEquals:
+                    iam:PassedToService:
+                      - eks.amazonaws.com
+                      - ec2.amazonaws.com
+                      - pods.eks.amazonaws.com
+              - Sid: CreateRequiredServiceLinkedRoles
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: '*'
+                Condition:
+                  StringLike:
+                    iam:AWSServiceName:
+                      - eks.amazonaws.com
+                      - eks-nodegroup.amazonaws.com
+                      - elasticloadbalancing.amazonaws.com
+                      - autoscaling.amazonaws.com
+              - Sid: UseTerraformStateBucket
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource: !GetAtt TerraformStateBucket.Arn
+              - Sid: ReadWriteTerraformStateAndLocks
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub '${TerraformStateBucket.Arn}/*'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  InfrastructurePlanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: intelbras-case-infrastructure-plan
+      Description: Read-only AWS planning role plus Terraform state lock access.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ProtectedInfrastructureBranch
+            Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOIDCProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:ref: !Sub 'refs/heads/${MainBranch}'
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubOwner}/${InfrastructureRepository}:ref:refs/heads/${MainBranch}'
+      Policies:
+        - PolicyName: read-only-terraform-plan
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadAWSResourcesForPlan
+                Effect: Allow
+                Action:
+                  - ec2:Describe*
+                  - ec2:Get*
+                  - ec2:List*
+                  - eks:Describe*
+                  - eks:List*
+                  - wafv2:Get*
+                  - wafv2:List*
+                  - ecr:DescribeImages
+                  - ecr:DescribeRepositories
+                  - ecr:GetLifecyclePolicy
+                  - ecr:ListTagsForResource
+                  - iam:Get*
+                  - iam:List*
+                  - tag:GetResources
+                  - sts:GetCallerIdentity
+                Resource: '*'
+              - Sid: ReadTerraformState
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource: !Sub
+                  - '${BucketArn}/lab/*/terraform.tfstate'
+                  - BucketArn: !GetAtt TerraformStateBucket.Arn
+              - Sid: LockTerraformStateForPlan
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub
+                  - '${BucketArn}/lab/*/terraform.tfstate.tflock'
+                  - BucketArn: !GetAtt TerraformStateBucket.Arn
+              - Sid: ListTerraformStateBucket
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource: !GetAtt TerraformStateBucket.Arn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  InfrastructureEndpointRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: intelbras-case-eks-endpoint-access
+      Description: Temporarily allows only the current GitHub runner IP on the EKS public API endpoint.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ProtectedInfrastructureBranch
+            Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOIDCProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:ref: !Sub 'refs/heads/${MainBranch}'
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubOwner}/${InfrastructureRepository}:ref:refs/heads/${MainBranch}'
+      Policies:
+        - PolicyName: temporary-eks-runner-allowlist
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: UpdateOnlyTheCaseClusterEndpoint
+                Effect: Allow
+                Action:
+                  - eks:DescribeCluster
+                  - eks:DescribeUpdate
+                  - eks:UpdateClusterConfig
+                Resource: !Sub 'arn:${AWS::Partition}:eks:${AWS::Region}:${AWS::AccountId}:cluster/${EKSClusterName}'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  ApplicationECRPublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: intelbras-case-application-ecr-publisher
+      Description: GitHub Actions role for publishing immutable application images to the case ECR repository.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ApplicationRepositoryMainBranch
+            Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOIDCProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:ref: !Sub 'refs/heads/${MainBranch}'
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubOwner}/${ApplicationRepository}:ref:refs/heads/${MainBranch}'
+      Policies:
+        - PolicyName: push-application-image
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: GetECRAuthorizationToken
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Sid: PushApplicationImages
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:CompleteLayerUpload
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${ECRRepositoryName}'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  GitHubOIDCProviderArn:
+    Description: Account-level GitHub Actions OIDC provider.
+    Value: !Ref GitHubActionsOIDCProvider
+  TerraformStateBucketName:
+    Description: Persistent, versioned Terraform state bucket. Keep this bucket.
+    Value: !Ref TerraformStateBucket
+  InfrastructurePlanRoleArn:
+    Description: Read-only role ARN used to create and inspect Terraform plans.
+    Value: !GetAtt InfrastructurePlanRole.Arn
+  InfrastructureApplyRoleArn:
+    Description: Protected role ARN used only after the GitHub Environment approval.
+    Value: !GetAtt InfrastructureApplyRole.Arn
+  InfrastructureEndpointRoleArn:
+    Description: Restricted role ARN used to allowlist the current runner IP temporarily.
+    Value: !GetAtt InfrastructureEndpointRole.Arn
+  ApplicationECRPublisherRoleArn:
+    Description: Role ARN for the application repository's GitHub Actions ECR push workflow.
+    Value: !GetAtt ApplicationECRPublisherRole.Arn

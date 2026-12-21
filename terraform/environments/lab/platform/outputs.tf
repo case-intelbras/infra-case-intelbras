@@ -1,0 +1,24 @@
+output "cluster_name" {
+  description = "EKS cluster name."
+  value       = module.eks.cluster_name
+}
+
+output "cluster_endpoint" {
+  description = "EKS Kubernetes API endpoint."
+  value       = module.eks.cluster_endpoint
+}
+
+output "waf_web_acl_arn" {
+  description = "WAF Web ACL ARN for the application Ingress annotation."
+  value       = try(module.waf[0].web_acl_arn, null)
+}
+
+output "application_parameter_role_arn" {
+  description = "Pod Identity role ARN for the application service account."
+  value       = module.application_iam.application_role_arn
+}
+
+output "load_balancer_controller_role_arn" {
+  description = "Pod Identity role ARN used by AWS Load Balancer Controller."
+  value       = module.application_iam.load_balancer_controller_role_arn
+}
