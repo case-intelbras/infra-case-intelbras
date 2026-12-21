@@ -24,4 +24,3 @@ print(f"{ipaddress.IPv4Address(sys.argv[1])}/32")
 PY
 )"
 echo "runner_public_cidr=$cidr" >> "$GITHUB_OUTPUT"
-echo "TF_VAR_runner_public_cidr=$cidr" >> "$GITHUB_ENV"
