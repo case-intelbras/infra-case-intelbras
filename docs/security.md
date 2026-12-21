@@ -1,0 +1,35 @@
+# Segurança
+
+## Identidade e permissões
+
+- O job plan assume uma role AWS somente de leitura por OIDC; o job apply/destroy assume uma role distinta depois da aprovação do GitHub Environment. A trust policy limita repositório, branch e Environment. Nenhuma access key AWS fica em GitHub Secrets.
+- Uma role específica pode somente atualizar o endpoint do cluster EKS configurado, para liberar temporariamente o IP `/32` do runner. Há outras roles separadas para push de imagem, EKS/node group, controller e service accounts de workloads.
+- Para o provider Helm conseguir ler o estado das releases, a role de plan tem leitura Kubernetes e leitura de Secrets somente em `kube-system`, `argocd` e `monitoring`. Ela não pode alterar recursos AWS nem Kubernetes; o acesso a esses Secrets é uma concessão de confidencialidade necessária ao plan dos charts.
+- Worker nodes são privados e não aceitam SSH público.
+- EKS Pod Identity associa uma role a cada service account relevante. O agente é pré-requisito e será instalado como EKS add-on. [Guia AWS de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identity-association.html).
+- A role da aplicação pode ler apenas o ARN/path do token necessário. Descriptografia KMS será limitada ao recurso/chave aplicável; escrita fica reservada a uma identidade de renovação futura.
+
+## Segredos
+
+O bucket persistente do Terraform state usa SSE-KMS com uma chave customer-managed de rotação automática. A chave e o bucket têm política `Retain` para impedir perda acidental do state; as roles plan e apply têm apenas as permissões KMS necessárias ao backend.
+
+Token da API Intelbras é armazenado em Parameter Store `SecureString`, por exemplo `/intelbras/lab/api/token`. O Terraform cria a role e a associação Pod Identity da service account, mas não grava o parâmetro: o valor é inserido por mecanismo seguro independente do Terraform. Até essa inserção, a aplicação não conseguirá autenticar. O valor não deve existir em YAML, manifests, logs, outputs, plano ou state. O SDK da aplicação usa credenciais temporárias do Pod Identity.
+
+O Argo CD não recebe credenciais de repositório privado versionadas. Quando o repositório da aplicação for privado, a credencial deve ser provisionada por segredo protegido fora do Git e limitada ao repositório de leitura.
+
+## Rede e tráfego
+
+- Subnets privadas hospedam workers e pods sem IP público; NAT oferece saída, incluindo chamadas da aplicação às APIs Intelbras, sempre por HTTPS.
+- A API do EKS tem endpoint privado habilitado. O workflow habilita acesso público temporário somente para o `/32` do runner GitHub-hosted ativo e desabilita esse acesso no cleanup. O acesso Kubernetes também exige IAM e RBAC.
+- O cleanup `if: always()` cobre falhas normais de etapa, mas cancelamento forçado ou perda do runner pode impedir a limpeza; nesse caso, o endpoint pode permanecer público restrito ao último `/32`. Verifique e feche o acesso no próximo workflow. O plano de produção deve usar endpoint privado e runner dentro da VPC.
+- O ALB atende HTTP somente para demonstração e tráfego sem informação sensível. Produção requer HTTPS do cliente ao ALB, certificado e gestão de domínio/certificado.
+- O SG dos nodes permite HTTPS de saída para endpoints EKS/ECR e APIs externas via NAT, além de tráfego entre nodes limitado ao próprio SG. Não mantém saída irrestrita em todas as portas.
+- O módulo EKS upstream declara uma regra padrão de egress aberto. O projeto sobrescreve a chave `egress_all` para TCP 443 e mantém a regra entre nodes limitada ao próprio SG. Como o Trivy analisa também o código genérico do módulo e não consegue inferir essa sobrescrita, `.trivyignore.yaml` registra uma exceção apenas para `AWS-0104` no arquivo `terraform-aws-modules/eks/aws/node_groups.tf`; o mesmo achado em qualquer outro caminho continua bloqueando a validação. A exceção deve ser reavaliada ao atualizar o módulo EKS.
+- Security Groups devem aceitar somente tráfego necessário entre ALB, nodes e endpoint do cluster.
+- WAF usa regras AWS Managed Rules e rate-based rule configurável. Começar em modo que permita observar falsos positivos antes de regras mais restritivas.
+- A flag `destroy` não desliga recursos por `count`; muda apenas o fluxo de pipeline.
+
+## CI e revisão
+
+Pull Requests executam validação YAML, Gitleaks CLI, terraform fmt/validate, TFLint e scanner IaC sem credenciais privilegiadas e sem Apply. O scanner usa a imagem oficial do Gitleaks fixada por digest e percorre o histórico Git completo, sem depender da licença do wrapper `gitleaks-action`. Configurar branch protection, revisão obrigatória e secret scanning/push protection do GitHub quando disponíveis. Actions são fixadas por SHA; imagens de ferramentas são fixadas por digest; atualizações devem passar por revisão.
+

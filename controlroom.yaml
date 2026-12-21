@@ -1,0 +1,105 @@
+project: intelbras-case
+environment: lab
+destroy: false
+
+aws:
+  account_id: "000000000000" # Substitua pelo ID real da conta antes de executar a pipeline.
+  region: us-east-1
+  availability_zones:
+    - us-east-1a
+    - us-east-1b
+
+naming:
+  cluster_name: intelbras-eks
+  ecr_repository: intelbras-app
+  parameter_prefix: /intelbras/lab
+
+network:
+  vpc_cidr: 10.0.0.0/16
+  public_subnets:
+    - 10.0.1.0/24
+    - 10.0.2.0/24
+  private_subnets:
+    - 10.0.10.0/24
+    - 10.0.20.0/24
+  single_nat_gateway: true
+
+eks:
+  kubernetes_version: "1.37"
+  endpoint_private_access: true
+  endpoint_public_access: true
+  endpoint_public_access_cidrs: [] # O workflow injeta temporariamente o egress IPv4 /32 do job atual.
+  runner_ip_mode: per_job_ipv4_32
+  node_group:
+    instance_types:
+      - t3.medium
+    capacity_type: ON_DEMAND
+    desired_size: 2
+    min_size: 2
+    max_size: 4
+    disk_size_gib: 20
+
+components:
+  ecr: true
+  alb_controller: true
+  waf: true
+  argocd: true
+  metrics_server: true
+  prometheus: true
+  grafana: true
+
+versions:
+  argocd_chart: "10.20.12"
+  argocd_apps_chart: "2.0.10"
+  metrics_server_chart: "3.13.0"
+  kube_prometheus_stack_chart: "92.10.0"
+  aws_load_balancer_controller_chart: "1.17.1"
+
+observability:
+  prometheus_retention: 24h
+  prometheus_storage_enabled: false
+  grafana_persistence: false
+  resource_profile: small
+
+security:
+  workload_identity: pod_identity
+  parameter_store: true
+  parameter_path: /intelbras/lab/api/token
+  waf_rate_limit: 2000
+
+application:
+  repository_url: "https://github.com/case-intelbras/app-case-intelbras.git"
+  manifests_path: kubernetes
+  namespace: intelbras-app
+  service_account: intelbras-app
+  gitops_enabled: false # Ative quando o repositório da aplicação publicar manifests em manifests_path.
+
+github:
+  infrastructure_repository: case-intelbras/infra-case-intelbras
+  infrastructure_branch: main
+  application_repository: case-intelbras/app-case-intelbras
+  application_branch: main
+  runner_label: ubuntu-24.04
+
+iam:
+  plan_role_name: intelbras-case-infrastructure-plan
+  apply_role_name: intelbras-case-infrastructure-apply
+  endpoint_role_name: intelbras-case-eks-endpoint-access
+
+terraform:
+  backend:
+    bucket_name: "intelbras-case-tfstate-000000000000-us-east-1"
+    region: us-east-1
+    use_lockfile: true
+  state_keys:
+    platform: lab/platform/terraform.tfstate
+    addons: lab/addons/terraform.tfstate
+    persistent: lab/persistent/terraform.tfstate
+  persistent:
+    ecr: true
+
+tags:
+  Project: intelbras-case
+  Environment: lab
+  ManagedBy: Terraform
+  Owner: Zildo-Borcathe

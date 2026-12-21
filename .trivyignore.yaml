@@ -1,0 +1,11 @@
+misconfigurations:
+  - id: AWS-0104
+    paths:
+      - "terraform-aws-modules/eks/aws/node_groups.tf"
+    statement: >-
+      The EKS managed node security group permits TCP 443 egress for EKS image
+      pulls and HTTPS calls to external Intelbras APIs through the private
+      subnet's NAT Gateway. Restricting destinations by CIDR is not reliable
+      because the external API addresses are not controlled by this project.
+      The Terraform module overrides the upstream unrestricted rule to TCP 443;
+      this exception is limited to that dependency source file.

@@ -1,0 +1,38 @@
+site_name: Intelbras Case | Infraestrutura AWS
+site_description: Documentação da plataforma AWS, Terraform, Kubernetes e GitOps do case técnico.
+site_url: https://case-intelbras.github.io/infra-case-intelbras/
+repo_url: https://github.com/case-intelbras/infra-case-intelbras
+docs_dir: docs
+site_dir: site
+theme:
+  name: material
+  language: pt
+  palette:
+    - scheme: default
+      primary: green
+      accent: teal
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+nav:
+  - Visão geral: index.md
+  - Arquitetura: architecture.md
+  - Operação: operations.md
+  - Segurança: security.md
+  - Observabilidade: observability.md
+  - Custos e decisões: costs.md
+extra_css:
+  - stylesheets/extra.css
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - toc:
+      permalink: true
