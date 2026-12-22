@@ -15,6 +15,8 @@ Os alarmes usam métricas nativas do namespace `AWS/ApplicationELB`, sem Contain
 
 Cada alarme envia e-mail ao entrar em `ALARM` e ao recuperar para `OK`. O workflow remove esses alarmes no destroy antes de apagar o tópico SNS. Nenhuma métrica de pod ou container é coletada pelo CloudWatch nessa configuração.
 
+Ao configurar os alarmes, o script associa o target group à aplicação pelo `TargetGroupBinding` do Service indicado no Ingress `intelbras-app` e confirma que ele pertence ao ALB esperado. Assim, o target group do Grafana no ALB compartilhado não entra nas métricas de saúde da API. No destroy, os dois Ingresses e seus `TargetGroupBindings` são removidos enquanto o controller ainda está ativo; o workflow espera essa limpeza antes de remover a plataforma.
+
 Prometheus permanece interno. Grafana também mantém seu Service privado e pode ser acessado externamente somente pelo ALB compartilhado da aplicação, em `/grafana/`, com autenticação do Grafana ativa. O ALB reescreve esse prefixo para a raiz esperada pelo Grafana. Não versionar senhas administrativas.
 
 Dashboards base devem cobrir:

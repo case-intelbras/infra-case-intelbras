@@ -108,14 +108,14 @@ resource "helm_release" "monitoring" {
         path             = "/grafana"
         pathType         = "Prefix"
         annotations = {
-          "alb.ingress.kubernetes.io/group.name"      = "intelbras-public"
-          "alb.ingress.kubernetes.io/group.order"     = "10"
-          "alb.ingress.kubernetes.io/scheme"          = "internet-facing"
-          "alb.ingress.kubernetes.io/target-type"     = "ip"
-          "alb.ingress.kubernetes.io/listen-ports"    = "[{\"HTTP\":80}]"
-          "alb.ingress.kubernetes.io/healthcheck-path" = "/api/health"
+          "alb.ingress.kubernetes.io/group.name"                    = "intelbras-public"
+          "alb.ingress.kubernetes.io/group.order"                   = "10"
+          "alb.ingress.kubernetes.io/scheme"                        = "internet-facing"
+          "alb.ingress.kubernetes.io/target-type"                   = "ip"
+          "alb.ingress.kubernetes.io/listen-ports"                  = "[{\"HTTP\":80}]"
+          "alb.ingress.kubernetes.io/healthcheck-path"              = "/api/health"
           "alb.ingress.kubernetes.io/transforms.monitoring-grafana" = jsonencode([{
-            type = "url-rewrite"
+            type             = "url-rewrite"
             urlRewriteConfig = {
               rewrites = [{ regex = "^/grafana/?(.*)$", replace = "/$1" }]
             }
@@ -134,5 +134,10 @@ resource "helm_release" "monitoring" {
     kubeStateMetrics = { resources = { requests = { cpu = "25m", memory = "64Mi" } } }
   })]
 
-  depends_on = [helm_release.metrics_server]
+  # Grafana owns an Ingress in the shared ALB group. Keep the controller alive
+  # until monitoring is removed so its Ingress and target group are finalized.
+  depends_on = [
+    helm_release.metrics_server,
+    helm_release.aws_load_balancer_controller,
+  ]
 }

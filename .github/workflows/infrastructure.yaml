@@ -288,6 +288,7 @@ jobs:
               -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.addons_key }}" \
               -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
             terraform -chdir=terraform/environments/lab/addons apply -input=false "$GITHUB_WORKSPACE/addons.tfplan"
+            bash scripts/wait_for_ingress_cleanup.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.cluster_name }}"
           else
             echo "EKS cluster is absent; skipping Kubernetes add-on destroy."
           fi
