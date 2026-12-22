@@ -281,6 +281,20 @@ jobs:
       - name: "Aplicar destruição aprovada: add-ons Kubernetes e depois plataforma AWS"
         if: needs.plan.outputs.destroy == 'true'
         run: |
+          terraform -chdir=terraform/environments/lab/platform init -input=false \
+            -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.platform_key }}" \
+            -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
+          if terraform -chdir=terraform/environments/lab/platform state list | grep -Fxq 'module.networking.aws_vpc.this[0]'; then
+            vpc_id="$(terraform -chdir=terraform/environments/lab/platform state show 'module.networking.aws_vpc.this[0]' \
+              | sed -n 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+            if [ -z "$vpc_id" ]; then
+              echo "Could not read the VPC ID from Terraform state; stopping before platform destroy." >&2
+              exit 1
+            fi
+            bash scripts/delete_cloudshell_security_group.sh "${{ needs.plan.outputs.region }}" "$vpc_id"
+          else
+            echo "No VPC resource remains in platform state; skipping temporary CloudShell security group cleanup."
+          fi
           if [ "${{ needs.plan.outputs.cluster_exists }}" = "true" ]; then
             RUNNER_PUBLIC_CIDR="${{ steps.runner_ip.outputs.runner_public_cidr }}" bash scripts/update_eks_endpoint_access.sh enable "${{ needs.plan.outputs.cluster_name }}" "${{ needs.plan.outputs.region }}"
             bash scripts/inspect_destroy_blockers.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.cluster_name }}"
@@ -293,9 +307,6 @@ jobs:
             echo "EKS cluster is absent; skipping Kubernetes add-on destroy."
           fi
           bash scripts/delete_cloudwatch_alerts.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.project }}" "${{ needs.plan.outputs.environment_name }}"
-          terraform -chdir=terraform/environments/lab/platform init -input=false \
-            -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.platform_key }}" \
-            -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
           terraform -chdir=terraform/environments/lab/platform apply -input=false "$GITHUB_WORKSPACE/platform.tfplan"
       - name: Fechar acesso público temporário ao endpoint EKS ao terminar
         if: always() && (needs.plan.outputs.destroy == 'false' || needs.plan.outputs.cluster_exists == 'true')

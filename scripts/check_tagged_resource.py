@@ -40,6 +40,14 @@ def confirmed_active(arn, region):
     if ":key/" in arn:
         data = aws_json(["kms", "describe-key", "--region", region, "--key-id", resource.rsplit("/", 1)[-1]])
         return bool(data and data.get("KeyMetadata", {}).get("KeyState") != "PendingDeletion")
+    if ":podidentityassociation/" in arn:
+        association_path = resource.removeprefix("podidentityassociation/")
+        cluster_name, association_id = association_path.split("/", 1)
+        data = aws_json([
+            "eks", "describe-pod-identity-association", "--region", region,
+            "--cluster-name", cluster_name, "--association-id", association_id,
+        ])
+        return bool(data and data.get("association"))
     if arn.split(":", 5)[2] == "sns":
         data = aws_json(["sns", "get-topic-attributes", "--region", region, "--topic-arn", arn])
         return data is not None
