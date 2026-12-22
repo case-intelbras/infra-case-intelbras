@@ -31,7 +31,7 @@ Arquitetura, segurança e operação do ambiente Kubernetes que executa a API do
 
 -   :material-chart-box-outline: **Observabilidade**
 
-    Prometheus e Grafana internos, com retenção e recursos reduzidos.
+    Prometheus interno e Grafana autenticado via rota `/grafana` do ALB da aplicação.
 
 </div>
 
@@ -55,7 +55,7 @@ flowchart TB
   Nodes --> NAT[NAT Gateway único]
   NAT --> Internet
   App --> Prom[Prometheus]
-  Prom --> Grafana[Grafana interno]
+  Prom --> Grafana[Grafana autenticado via ALB em /grafana]
 ```
 
 ## Fluxos

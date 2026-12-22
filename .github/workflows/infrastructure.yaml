@@ -257,6 +257,9 @@ jobs:
             -backend-config="region=$AWS_REGION" -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
           terraform -chdir=terraform/environments/lab/platform apply -input=false "$GITHUB_WORKSPACE/platform.tfplan"
+      - name: Exibir ARN da role read-only para acesso interativo ao EKS
+        if: needs.plan.outputs.destroy == 'false'
+        run: terraform -chdir=terraform/environments/lab/platform output -raw eks_human_viewer_role_arn
       - name: Criar parâmetro SecureString vazio para preenchimento seguro posterior
         if: needs.plan.outputs.destroy == 'false' && needs.plan.outputs.parameter_store_enabled == 'true'
         env:

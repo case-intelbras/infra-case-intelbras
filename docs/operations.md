@@ -58,7 +58,19 @@ Planos Terraform podem conter dados sensíveis. Devem ser artifacts privados, co
 ## Acesso a interfaces
 
 - Para chamar a API da aplicação no Postman, use `http://<hostname-do-ALB>/<rota-da-aplicação>`. O hostname aparece no campo `ADDRESS` de `kubectl get ingress -n <namespace-da-aplicação>` depois que o Argo CD sincronizar o Ingress. O ALB é público e atende HTTP na porta 80 para demonstração; o endpoint do control plane do EKS pode continuar fechado ao público. Não envie tokens nem dados sensíveis por essa URL.
-- Argo CD, Grafana e Prometheus não têm ingress público. `kubectl port-forward` só funciona a partir de uma máquina com acesso ao endpoint privado ou enquanto o acesso público temporário do runner estiver aberto; o workflow fecha esse acesso ao terminar. Como runners GitHub-hosted padrão são efêmeros, esta configuração não oferece uma sessão interativa confiável para port-forward local. Para demonstrações interativas, use um runner de acesso na VPC ou planeje uma janela aprovada que permita temporariamente o IP do operador, seguida de remoção. Não versionar senha administrativa.
+- Grafana fica em `http://<hostname-do-ALB>/grafana/`, no mesmo ALB da aplicação. O ALB remove o prefixo `/grafana` antes de encaminhar a requisição ao Grafana. O hostname é o `ADDRESS` do Ingress `intelbras-app` ou do Ingress no namespace `monitoring`. A autenticação do Grafana continua habilitada; obtenha a senha inicial do Secret `monitoring-grafana` no namespace `monitoring` com acesso Kubernetes autorizado.
+- Para inspecionar workloads, a infraestrutura cria a role `intelbras-case-lab-eks-viewer`, confiada à conta root, e uma access entry EKS com `AmazonEKSViewPolicy`. A access entry é associada à role, e o `kubectl` usa credenciais STS temporárias ao assumir essa role; não são necessárias access keys. EKS access entries são criadas para identidades IAM como roles e users, então a role permite ao root entrar sem tentar cadastrar o root diretamente. Use o ARN `eks_human_viewer_role_arn` impresso pela pipeline:
+
+  ```bash
+  aws eks update-kubeconfig \
+    --region us-east-1 \
+    --name intelbras-eks \
+    --role-arn "<eks_human_viewer_role_arn>"
+  kubectl get pods -A
+  ```
+
+- A role de viewer concede leitura de workloads, mas não substitui conectividade ao endpoint EKS. A pipeline fecha o endpoint público ao terminar. Antes do `kubectl`, habilite temporariamente o endpoint somente para o IPv4 atual do CloudShell com `RUNNER_PUBLIC_CIDR="<IPv4>/32" bash scripts/update_eks_endpoint_access.sh enable intelbras-eks us-east-1`; ao terminar, execute o mesmo comando com `disable`. Faça essa alteração enquanto a sessão AWS ainda usa a identidade root. Não use CIDRs amplos.
+- Argo CD e Prometheus continuam sem Ingress público. O acesso Kubernetes pela role de viewer é somente leitura. Não versionar a senha administrativa do Grafana.
 - O acesso Kubernetes exige IAM e autorização EKS/RBAC. Em produção, usar endpoint privado e executar operações a partir de rede confiável, como runner privado na VPC. O endpoint público do laboratório fica desabilitado após cada workflow.
 
 O bootstrap e sua role não são destruídos por `controlroom.yaml`. Destruir o bootstrap exige processo separado, revisão de dependências e preservação/backup dos estados.

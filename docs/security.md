@@ -23,6 +23,7 @@ O Argo CD não recebe credenciais de repositório privado versionadas. Quando o 
 
 - Subnets privadas hospedam workers e pods sem IP público; NAT oferece saída, incluindo chamadas da aplicação às APIs Intelbras, sempre por HTTPS.
 - A API do EKS tem endpoint privado habilitado. O workflow habilita acesso público temporário somente para o `/32` do runner GitHub-hosted ativo e desabilita esse acesso no cleanup. O acesso Kubernetes também exige IAM e RBAC.
+- A role `intelbras-case-lab-eks-viewer` permite que a sessão root assuma credenciais STS temporárias e consulte workloads pela access entry `AmazonEKSViewPolicy`. A access entry aponta para a role; não são criadas access keys nem concedida administração do cluster.
 - O cleanup `if: always()` cobre falhas normais de etapa, mas cancelamento forçado ou perda do runner pode impedir a limpeza; nesse caso, o endpoint pode permanecer público restrito ao último `/32`. Verifique e feche o acesso no próximo workflow. O plano de produção deve usar endpoint privado e runner dentro da VPC.
 - O ALB atende HTTP somente para demonstração e tráfego sem informação sensível. Produção requer HTTPS do cliente ao ALB, certificado e gestão de domínio/certificado.
 - O SG dos nodes permite HTTPS de saída para endpoints EKS/ECR e APIs externas via NAT, além de tráfego entre nodes limitado ao próprio SG. Não mantém saída irrestrita em todas as portas.

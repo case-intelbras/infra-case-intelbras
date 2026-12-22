@@ -15,7 +15,7 @@ Os alarmes usam métricas nativas do namespace `AWS/ApplicationELB`, sem Contain
 
 Cada alarme envia e-mail ao entrar em `ALARM` e ao recuperar para `OK`. O workflow remove esses alarmes no destroy antes de apagar o tópico SNS. Nenhuma métrica de pod ou container é coletada pelo CloudWatch nessa configuração.
 
-Prometheus e Grafana ficam internos. Acesso de desenvolvimento e demonstração ocorre por `kubectl port-forward`. Não versionar senhas administrativas.
+Prometheus permanece interno. Grafana também mantém seu Service privado e pode ser acessado externamente somente pelo ALB compartilhado da aplicação, em `/grafana/`, com autenticação do Grafana ativa. O ALB reescreve esse prefixo para a raiz esperada pelo Grafana. Não versionar senhas administrativas.
 
 Dashboards base devem cobrir:
 
