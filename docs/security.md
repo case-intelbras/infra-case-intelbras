@@ -6,6 +6,7 @@
 - Uma role específica pode somente atualizar o endpoint do cluster EKS configurado, para liberar temporariamente o IP `/32` do runner. Há outras roles separadas para push de imagem, EKS/node group, controller e service accounts de workloads.
 - Para o provider Helm conseguir ler o estado das releases, a role de plan tem leitura Kubernetes e leitura de Secrets somente em `kube-system`, `argocd` e `monitoring`. Ela não pode alterar recursos AWS nem Kubernetes; o acesso a esses Secrets é uma concessão de confidencialidade necessária ao plan dos charts.
 - Worker nodes são privados e não aceitam SSH público.
+- A role apply/destroy já permite `ec2:Describe*` e `kms:DescribeKey`, usados pela verificação pós-destroy após a descoberta de candidatos via `tag:GetResources`. A condição de tags de `kms:DescribeKey` limita a consulta à chave gerenciada pelo projeto; a chave persistente do state não recebe essas tags e fica fora dos candidatos.
 - EKS Pod Identity associa uma role a cada service account relevante. O agente é pré-requisito e será instalado como EKS add-on. [Guia AWS de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identity-association.html).
 - A role da aplicação pode ler apenas o ARN/path do token necessário. Descriptografia KMS será limitada ao recurso/chave aplicável; escrita fica reservada a uma identidade de renovação futura.
 
@@ -13,7 +14,7 @@
 
 O bucket persistente do Terraform state usa SSE-KMS com uma chave customer-managed de rotação automática. A chave e o bucket têm política `Retain` para impedir perda acidental do state; as roles plan e apply têm apenas as permissões KMS necessárias ao backend.
 
-Token da API Intelbras é armazenado em Parameter Store `SecureString`, por exemplo `/intelbras/lab/api/token`. O Terraform cria a role e a associação Pod Identity da service account, mas não grava o parâmetro: o valor é inserido por mecanismo seguro independente do Terraform. Até essa inserção, a aplicação não conseguirá autenticar. O valor não deve existir em YAML, manifests, logs, outputs, plano ou state. O SDK da aplicação usa credenciais temporárias do Pod Identity.
+Token da API Intelbras é armazenado em Parameter Store `SecureString`, por exemplo `/intelbras/lab/api/token`. Após aplicar a plataforma, a pipeline cria o parâmetro com um valor marcador somente se ele ainda não existir; execuções seguintes preservam seu conteúdo. Preencha o valor do parâmetro depois, por um canal seguro, sobrescrevendo o marcador. O token não passa por Terraform nem pelos logs, outputs, planos ou state. Até inserir o token, a aplicação não conseguirá autenticar. O SDK usa credenciais temporárias do Pod Identity.
 
 O Argo CD não recebe credenciais de repositório privado versionadas. Quando o repositório da aplicação for privado, a credencial deve ser provisionada por segredo protegido fora do Git e limitada ao repositório de leitura.
 

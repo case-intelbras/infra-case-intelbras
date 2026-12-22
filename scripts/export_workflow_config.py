@@ -29,6 +29,8 @@ values = {
     "argocd_enabled": str(config["components"]["argocd"]).lower(),
     "prometheus_enabled": str(config["components"]["prometheus"]).lower(),
     "parameter_store_enabled": str(config["security"]["parameter_store"]).lower(),
+    "parameter_path": config["security"]["parameter_path"],
+    "gitops_enabled": str(config["application"]["gitops_enabled"]).lower(),
 }
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
     for key, value in values.items():

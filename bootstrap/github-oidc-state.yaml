@@ -50,6 +50,11 @@ Parameters:
     Default: intelbras-eks
     Description: EKS cluster whose public API access is temporarily adjusted for the runner.
     AllowedPattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$'
+  ApplicationParameterPath:
+    Type: String
+    Default: /intelbras/lab/api/token
+    Description: Exact SecureString parameter path created by the infrastructure workflow.
+    AllowedPattern: '^/[A-Za-z0-9_./-]+$'
   ProjectName:
     Type: String
     Default: intelbras-case
@@ -230,6 +235,12 @@ Resources:
                   - iam:GenerateServiceLastAccessedDetails
                   - iam:GetServiceLastAccessedDetails
                 Resource: '*'
+              - Sid: CreateApplicationTokenParameter
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:PutParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ApplicationParameterPath}'
               - Sid: ManageProjectRolesAndPolicies
                 Effect: Allow
                 Action:

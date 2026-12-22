@@ -58,6 +58,8 @@ jobs:
       argocd_enabled: ${{ steps.config.outputs.argocd_enabled }}
       prometheus_enabled: ${{ steps.config.outputs.prometheus_enabled }}
       parameter_store_enabled: ${{ steps.config.outputs.parameter_store_enabled }}
+      parameter_path: ${{ steps.config.outputs.parameter_path }}
+      gitops_enabled: ${{ steps.config.outputs.gitops_enabled }}
       project: ${{ steps.config.outputs.project }}
       environment_name: ${{ steps.config.outputs.environment }}
     steps:
@@ -230,6 +232,12 @@ jobs:
             -backend-config="region=$AWS_REGION" -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
           terraform -chdir=terraform/environments/lab/platform apply -input=false "$GITHUB_WORKSPACE/platform.tfplan"
+      - name: Criar parâmetro SecureString vazio para preenchimento seguro posterior
+        if: needs.plan.outputs.destroy == 'false' && needs.plan.outputs.parameter_store_enabled == 'true'
+        env:
+          AWS_REGION: ${{ needs.plan.outputs.region }}
+          PARAMETER_PATH: ${{ needs.plan.outputs.parameter_path }}
+        run: bash scripts/ensure_parameter_store_parameter.sh "$AWS_REGION" "$PARAMETER_PATH"
       - name: Aplicar plano aprovado do repositório ECR persistente
         if: needs.plan.outputs.destroy == 'false'
         env:
@@ -403,6 +411,7 @@ jobs:
           ENABLE_ARGOCD: ${{ needs.plan.outputs.argocd_enabled }}
           ENABLE_PROMETHEUS: ${{ needs.plan.outputs.prometheus_enabled }}
           ENABLE_PARAMETER_STORE: ${{ needs.plan.outputs.parameter_store_enabled }}
+          ENABLE_GITOPS: ${{ needs.plan.outputs.gitops_enabled }}
         run: bash scripts/validate_post_provision.sh "$AWS_REGION" "$EKS_CLUSTER_NAME" "$DESIRED_NODES" "$ECR_REPOSITORY"
       - name: Fechar acesso público temporário ao endpoint EKS ao terminar
         if: always()
