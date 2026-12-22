@@ -78,7 +78,12 @@ resource "helm_release" "argocd_application" {
     }
   })]
 
-  depends_on = [helm_release.argocd]
+  # During destroy, Argo CD must cascade-delete the application's Ingress while
+  # the AWS Load Balancer Controller is still running to clean up its ALB.
+  depends_on = [
+    helm_release.argocd,
+    helm_release.aws_load_balancer_controller,
+  ]
 }
 
 resource "helm_release" "monitoring" {

@@ -254,6 +254,7 @@ jobs:
         if: needs.plan.outputs.destroy == 'true'
         run: |
           RUNNER_PUBLIC_CIDR="${{ steps.runner_ip.outputs.runner_public_cidr }}" bash scripts/update_eks_endpoint_access.sh enable "${{ needs.plan.outputs.cluster_name }}" "${{ needs.plan.outputs.region }}"
+          bash scripts/inspect_destroy_blockers.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.cluster_name }}"
           terraform -chdir=terraform/environments/lab/addons init -input=false \
             -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.addons_key }}" \
             -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
