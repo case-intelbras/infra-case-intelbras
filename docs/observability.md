@@ -2,6 +2,19 @@
 
 O kube-prometheus-stack instala Prometheus Operator, Prometheus, Grafana, Alertmanager, Node Exporter e Kube State Metrics. Os recursos e retenção são reduzidos para o cluster de laboratório e ficam configuráveis pelo control room. A persistência do Grafana e armazenamento durável de métricas começam desabilitados para reduzir custo.
 
+## Alertas do CloudWatch
+
+O root de plataforma cria um tópico SNS `intelbras-case-lab-alerts` e o fluxo de add-ons configura alarmes CloudWatch depois que o healthcheck da aplicação e o ALB passam. O endereço de destino vem de `observability.alert_email`. Na primeira execução, confirme a assinatura SNS pelo link enviado ao e-mail; enquanto estiver pendente, os alarmes existem, mas as notificações ainda não chegam.
+
+Os alarmes usam métricas nativas do namespace `AWS/ApplicationELB`, sem Container Insights nem agente adicional:
+
+- cinco erros 5xx gerados pelo ALB em cinco minutos;
+- cinco erros 5xx gerados pelos targets da aplicação em cinco minutos;
+- ao menos um target não saudável por dois minutos consecutivos;
+- latência p95 do target acima de dois segundos em dois períodos consecutivos de cinco minutos.
+
+Cada alarme envia e-mail ao entrar em `ALARM` e ao recuperar para `OK`. O workflow remove esses alarmes no destroy antes de apagar o tópico SNS. Nenhuma métrica de pod ou container é coletada pelo CloudWatch nessa configuração.
+
 Prometheus e Grafana ficam internos. Acesso de desenvolvimento e demonstração ocorre por `kubectl port-forward`. Não versionar senhas administrativas.
 
 Dashboards base devem cobrir:

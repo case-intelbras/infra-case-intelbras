@@ -203,6 +203,31 @@ Resources:
                 Action:
                   - logs:TagResource
                 Resource: '*'
+              - Sid: ManageCloudWatchApplicationAlarms
+                Effect: Allow
+                Action:
+                  - cloudwatch:PutMetricAlarm
+                  - cloudwatch:DeleteAlarms
+                Resource: '*'
+              - Sid: ManageCloudWatchAlertTopic
+                Effect: Allow
+                Action:
+                  - sns:CreateTopic
+                  - sns:DeleteTopic
+                  - sns:GetTopicAttributes
+                  - sns:SetTopicAttributes
+                  - sns:ListTagsForResource
+                  - sns:TagResource
+                  - sns:UntagResource
+                  - sns:ListSubscriptionsByTopic
+                  - sns:Subscribe
+                Resource: !Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${ProjectName}-lab-alerts'
+              - Sid: DiscoverApplicationLoadBalancerForAlarms
+                Effect: Allow
+                Action:
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTargetGroups
+                Resource: '*'
               - Sid: ManagePersistentApplicationRepository
                 Effect: Allow
                 Action:
@@ -412,6 +437,8 @@ Resources:
                   - ec2:List*
                   - eks:Describe*
                   - eks:List*
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTargetGroups
                   - wafv2:Get*
                   - wafv2:List*
                   - ecr:DescribeImages
@@ -421,6 +448,8 @@ Resources:
                   - iam:Get*
                   - iam:List*
                   - logs:DescribeLogGroups
+                  - sns:GetTopicAttributes
+                  - sns:ListTagsForResource
                   - tag:GetResources
                   - sts:GetCallerIdentity
                 Resource: '*'

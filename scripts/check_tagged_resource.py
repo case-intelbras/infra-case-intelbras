@@ -40,6 +40,9 @@ def confirmed_active(arn, region):
     if ":key/" in arn:
         data = aws_json(["kms", "describe-key", "--region", region, "--key-id", resource.rsplit("/", 1)[-1]])
         return bool(data and data.get("KeyMetadata", {}).get("KeyState") != "PendingDeletion")
+    if arn.split(":", 5)[2] == "sns":
+        data = aws_json(["sns", "get-topic-attributes", "--region", region, "--topic-arn", arn])
+        return data is not None
     # Unknown resource types remain candidates: absence cannot be asserted safely.
     return True
 

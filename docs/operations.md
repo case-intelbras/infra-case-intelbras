@@ -12,6 +12,8 @@ Os outputs da stack incluem bucket e ARNs das roles. O nome do bucket já corres
 
 Ao atualizar uma stack bootstrap existente, configure `ApplicationParameterPath` com o mesmo valor de `security.parameter_path` no `controlroom.yaml`. Isso concede à role apply/destroy acesso somente ao parâmetro que a pipeline cria.
 
+O bootstrap também fornece à role apply/destroy permissões para o tópico SNS, métricas e alarmes CloudWatch, e descoberta do ALB/target group. Ao publicar essas alterações, atualize a stack bootstrap existente antes de executar a pipeline; isso atualiza somente IAM, sem aplicar ou destruir o laboratório.
+
 A role de infraestrutura permite ações amplas nos serviços necessários ao Terraform e criação/gestão de roles IAM com prefixo `intelbras-*`, além do acesso ao state. Isso evita `AdministratorAccess`, mas ainda é uma permissão forte para a conta; use uma conta dedicada ao case e revise as permissões antes de criar a stack. A role ECR da aplicação só pode obter token ECR e publicar no repositório configurado.
 
 Configurar no GitHub os Environments `infrastructure-apply` e `infrastructure-destroy` com revisores obrigatórios e branch `main`. A role apply só aceita tokens OIDC desses Environments; a role plan aceita somente a branch `main`. Não criar access keys.
@@ -35,7 +37,8 @@ O endpoint público do EKS é habilitado somente durante um job e limitado a seu
 3. Revise os planos de plataforma/ECR e o artifact protegido de curta duração. O job de execução aguarda aprovação em `infrastructure-apply`, assume a role apply e aplica exatamente esses planos.
 4. Depois que o EKS existe, um job com a role plan gera e registra o plano dos add-ons. O job que os aplica pede uma segunda aprovação no mesmo Environment, pois esse plano só pode ser calculado após a criação do cluster.
 5. A validação verifica componentes, nodes e identities; com GitOps habilitado, aguarda o Deployment, o ALB e consulta `/health` pelo endereço público.
-6. Consulte os outputs e resumos na execução; não são publicados segredos.
+6. Após a aplicação responder, o workflow configura alarmes nativos do ALB no CloudWatch e solicita a inscrição do endereço `observability.alert_email` no SNS. Confirme o e-mail da AWS para receber os avisos.
+7. Consulte os outputs e resumos na execução; não são publicados segredos.
 
 ## Destruir
 

@@ -5,6 +5,33 @@ locals {
   api_cidrs   = [var.runner_public_cidr]
 }
 
+resource "aws_sns_topic" "cloudwatch_alerts" {
+  count = local.controlroom.observability.cloudwatch_alerts_enabled ? 1 : 0
+
+  name = "${local.controlroom.project}-${local.controlroom.environment}-alerts"
+  tags = local.tags
+}
+
+resource "aws_sns_topic_policy" "cloudwatch_alerts" {
+  count = local.controlroom.observability.cloudwatch_alerts_enabled ? 1 : 0
+
+  arn = aws_sns_topic.cloudwatch_alerts[0].arn
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowCloudWatchAlarmNotifications"
+      Effect    = "Allow"
+      Principal = { Service = "cloudwatch.amazonaws.com" }
+      Action    = "sns:Publish"
+      Resource  = aws_sns_topic.cloudwatch_alerts[0].arn
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = local.controlroom.aws.account_id }
+        ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:${local.controlroom.aws.region}:${local.controlroom.aws.account_id}:alarm:${local.controlroom.project}-${local.controlroom.environment}-*" }
+      }
+    }]
+  })
+}
+
 data "aws_iam_role" "infrastructure_plan" {
   name = local.controlroom.iam.plan_role_name
 }

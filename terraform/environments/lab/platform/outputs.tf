@@ -22,3 +22,8 @@ output "load_balancer_controller_role_arn" {
   description = "Pod Identity role ARN used by AWS Load Balancer Controller."
   value       = module.application_iam.load_balancer_controller_role_arn
 }
+
+output "cloudwatch_alerts_topic_arn" {
+  description = "SNS topic receiving CloudWatch application alarm notifications."
+  value       = try(aws_sns_topic.cloudwatch_alerts[0].arn, null)
+}
