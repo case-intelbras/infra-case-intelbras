@@ -1,6 +1,6 @@
 project: intelbras-case
 environment: lab
-destroy: false
+destroy: true
 
 aws:
   account_id: "231000399059"
