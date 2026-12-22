@@ -45,7 +45,7 @@ O endpoint público do EKS é habilitado somente durante um job e limitado a seu
 1. Em alteração revisada, configure `destroy: true`; esse commit por si só não dispara remoção.
 2. Inicie manualmente o workflow e confira conta, ambiente e flag exibidos.
 3. Revise o plano de destruição nos logs e no artifact de curta duração, inclusive o que será preservado. O job destrutivo aguarda aprovação em `infrastructure-destroy` antes de assumir a role de apply/destroy.
-4. Só depois da aprovação o workflow destrói `addons` e então `platform`. O Argo CD remove a aplicação e seu Ingress antes do AWS Load Balancer Controller, para o controller limpar o ALB antes de ser removido.
+4. Só depois da aprovação o workflow destrói `addons` e então `platform`. A aplicação Argo CD, o release servidor do Argo CD e o release de monitoring são removidos antes do AWS Load Balancer Controller. O workflow aguarda todos os Ingresses e `TargetGroupBindings` sumirem antes de destruir a plataforma; assim, o controller finaliza o ALB compartilhado e os target groups antes de ser removido. Se houver finalizers travados ou bindings restantes, o destroy para antes de remover EKS/VPC. A destruição da plataforma também remove a access entry EKS e a role `eks-viewer`, além do tópico SNS e sua chave KMS; o workflow apaga os alarmes antes do tópico.
 5. A verificação pós-destroy usa tags somente para encontrar candidatos e confirma instâncias, NAT Gateways, volumes, ENIs, security groups e chaves KMS nas APIs nativas. Estados terminais e recursos persistentes (ECR, bucket/chave de state e OIDC do bootstrap) não bloqueiam a conclusão; erros de permissão continuam falhando o job.
 6. Revise no resumo eventuais resíduos e custos. ECR pode ser removido somente por procedimento explícito separado.
 
@@ -58,7 +58,20 @@ Planos Terraform podem conter dados sensíveis. Devem ser artifacts privados, co
 ## Acesso a interfaces
 
 - Para chamar a API da aplicação no Postman, use `http://<hostname-do-ALB>/<rota-da-aplicação>`. O hostname aparece no campo `ADDRESS` de `kubectl get ingress -n <namespace-da-aplicação>` depois que o Argo CD sincronizar o Ingress. O ALB é público e atende HTTP na porta 80 para demonstração; o endpoint do control plane do EKS pode continuar fechado ao público. Não envie tokens nem dados sensíveis por essa URL.
-- Argo CD, Grafana e Prometheus não têm ingress público. `kubectl port-forward` só funciona a partir de uma máquina com acesso ao endpoint privado ou enquanto o acesso público temporário do runner estiver aberto; o workflow fecha esse acesso ao terminar. Como runners GitHub-hosted padrão são efêmeros, esta configuração não oferece uma sessão interativa confiável para port-forward local. Para demonstrações interativas, use um runner de acesso na VPC ou planeje uma janela aprovada que permita temporariamente o IP do operador, seguida de remoção. Não versionar senha administrativa.
+- Grafana fica em `http://<hostname-do-ALB>/grafana/`, no mesmo ALB da aplicação. O ALB remove o prefixo `/grafana` antes de encaminhar a requisição ao Grafana. O hostname é o `ADDRESS` do Ingress `intelbras-app` ou do Ingress no namespace `monitoring`. A autenticação do Grafana continua habilitada; obtenha a senha inicial do Secret `monitoring-grafana` no namespace `monitoring` com acesso Kubernetes autorizado.
+- Para inspecionar workloads, a infraestrutura cria a role `intelbras-case-lab-eks-viewer`, confiada à conta root, e uma access entry EKS com `AmazonEKSViewPolicy`. A access entry é associada à role, e o `kubectl` usa credenciais STS temporárias ao assumir essa role; não são necessárias access keys. EKS access entries são criadas para identidades IAM como roles e users, então a role permite ao root entrar sem tentar cadastrar o root diretamente. Use o ARN `eks_human_viewer_role_arn` impresso pela pipeline:
+
+  ```bash
+  aws eks update-kubeconfig \
+    --region us-east-1 \
+    --name intelbras-eks \
+    --role-arn "<eks_human_viewer_role_arn>"
+  kubectl get pods -A
+  ```
+
+- A role de viewer concede leitura de workloads, mas não substitui conectividade ao endpoint EKS. A pipeline fecha o endpoint público ao terminar. Antes do `kubectl`, habilite temporariamente o endpoint somente para o IPv4 atual do CloudShell com `RUNNER_PUBLIC_CIDR="<IPv4>/32" bash scripts/update_eks_endpoint_access.sh enable intelbras-eks us-east-1`; ao terminar, execute o mesmo comando com `disable`. Faça essa alteração enquanto a sessão AWS ainda usa a identidade root. Não use CIDRs amplos.
+- Argo CD fica acessível em `http://<hostname-do-ALB>/argocd/`; o ALB remove `/argocd` antes de encaminhar ao serviço. A autenticação do Argo CD permanece ativa. A senha inicial está no Secret `argocd-initial-admin-secret`, no namespace `argocd`; depois do primeiro login, troque-a. Para usar a CLI por HTTP e pelo mesmo caminho, configure `argocd login <hostname-do-ALB> --plaintext --grpc-web --grpc-web-root-path /argocd`.
+- Prometheus continua sem Ingress público. O acesso Kubernetes pela role de viewer é somente leitura. Não versionar senhas administrativas do Grafana ou Argo CD.
 - O acesso Kubernetes exige IAM e autorização EKS/RBAC. Em produção, usar endpoint privado e executar operações a partir de rede confiável, como runner privado na VPC. O endpoint público do laboratório fica desabilitado após cada workflow.
 
 O bootstrap e sua role não são destruídos por `controlroom.yaml`. Destruir o bootstrap exige processo separado, revisão de dependências e preservação/backup dos estados.

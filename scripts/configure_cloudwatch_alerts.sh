@@ -46,13 +46,30 @@ trap 'rm -f "$kubeconfig"' EXIT
 KUBECONFIG="$kubeconfig" aws eks update-kubeconfig --name "$cluster" --region "$region" >/dev/null
 
 ingress_hostname=""
+ingress_json=""
 for attempt in $(seq 1 30); do
-  ingress_hostname="$(KUBECONFIG="$kubeconfig" kubectl get ingress intelbras-app -n "$namespace" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
+  ingress_json="$(KUBECONFIG="$kubeconfig" kubectl get ingress intelbras-app -n "$namespace" -o json 2>/dev/null || true)"
+  ingress_hostname="$(printf '%s' "$ingress_json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",{}).get("loadBalancer",{}).get("ingress",[{}])[0].get("hostname", ""))' 2>/dev/null || true)"
   [[ -n "$ingress_hostname" ]] && break
   echo "Waiting for application ALB hostname (attempt $attempt/30)..."
   [[ "$attempt" -lt 30 ]] && sleep 10
 done
 [[ -n "$ingress_hostname" ]] || { echo "Application ingress did not receive an ALB hostname" >&2; exit 1; }
+
+read -r application_service_name application_service_port < <(printf '%s' "$ingress_json" | python3 -c '
+import json, sys
+ingress = json.load(sys.stdin)
+backends = {
+    (path["backend"]["service"]["name"], str(path["backend"]["service"]["port"].get("number", path["backend"]["service"]["port"].get("name", ""))))
+    for rule in ingress.get("spec", {}).get("rules", [])
+    for path in rule.get("http", {}).get("paths", [])
+    if path.get("backend", {}).get("service")
+}
+if len(backends) != 1:
+    raise SystemExit(f"Expected one application backend service, found {len(backends)}")
+print(*next(iter(backends)))
+')
+[[ -n "$application_service_name" && -n "$application_service_port" ]] || { echo "Could not determine the application Ingress backend service" >&2; exit 1; }
 
 load_balancer_arn="$(aws elbv2 describe-load-balancers \
   --region "$region" \
@@ -60,14 +77,48 @@ load_balancer_arn="$(aws elbv2 describe-load-balancers \
   --output text)"
 [[ -n "$load_balancer_arn" && "$load_balancer_arn" != "None" ]] || { echo "Could not find ALB for ingress hostname $ingress_hostname" >&2; exit 1; }
 
-target_group_arns="$(aws elbv2 describe-target-groups \
+target_group_arn=""
+for attempt in $(seq 1 30); do
+  target_group_bindings="$(KUBECONFIG="$kubeconfig" kubectl get targetgroupbindings.elbv2.k8s.aws -n "$namespace" -o json 2>/dev/null || printf '{"items":[]}')"
+  if target_group_arn="$(printf '%s' "$target_group_bindings" | python3 -c '
+import json, sys
+service_name, service_port = sys.argv[1:]
+bindings = json.load(sys.stdin).get("items", [])
+matches = [
+    binding.get("spec", {}).get("targetGroupARN", "")
+    for binding in bindings
+    if binding.get("spec", {}).get("serviceRef", {}).get("name") == service_name
+    and str(binding.get("spec", {}).get("serviceRef", {}).get("port", "")) == service_port
+]
+matches = [arn for arn in matches if arn]
+if len(matches) > 1:
+    print(f"Expected one target group for service {service_name}:{service_port}, found {len(matches)}", file=sys.stderr)
+    raise SystemExit(2)
+if matches:
+    print(matches[0])
+' "$application_service_name" "$application_service_port")"; then
+    [[ -n "$target_group_arn" ]] && break
+  else
+    echo "Could not uniquely select target group for application service ${application_service_name}:${application_service_port}" >&2
+    exit 1
+  fi
+  echo "Waiting for the application TargetGroupBinding (attempt $attempt/30)..."
+  [[ "$attempt" -lt 30 ]] && sleep 10
+done
+[[ -n "$target_group_arn" ]] || { echo "Application TargetGroupBinding did not appear within five minutes" >&2; exit 1; }
+
+target_group_load_balancers="$(aws elbv2 describe-target-groups \
   --region "$region" \
-  --load-balancer-arn "$load_balancer_arn" \
-  --query 'TargetGroups[].TargetGroupArn' \
+  --target-group-arns "$target_group_arn" \
+  --query 'TargetGroups[0].LoadBalancerArns' \
   --output json)"
-target_group_count="$(printf '%s' "$target_group_arns" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
-[[ "$target_group_count" -eq 1 ]] || { echo "Expected one application target group, found $target_group_count" >&2; exit 1; }
-target_group_arn="$(printf '%s' "$target_group_arns" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')"
+printf '%s' "$target_group_load_balancers" | python3 -c '
+import json, sys
+expected, = sys.argv[1:]
+load_balancers = json.load(sys.stdin)
+if expected not in load_balancers:
+    raise SystemExit("Application TargetGroupBinding target group is not attached to the application ALB")
+' "$load_balancer_arn"
 load_balancer_dimension="${load_balancer_arn#*:loadbalancer/}"
 target_group_dimension="${target_group_arn#*:targetgroup/}"
 

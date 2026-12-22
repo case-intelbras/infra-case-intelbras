@@ -202,6 +202,39 @@ module "eks" {
   tags = local.tags
 }
 
+resource "aws_iam_role" "eks_human_viewer" {
+  name        = "${local.controlroom.project}-${local.controlroom.environment}-eks-viewer"
+  description = "Short-lived role for the account root user to view Kubernetes workloads in EKS."
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowAccountRootToAssumeViewerRole"
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::${local.controlroom.aws.account_id}:root" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = local.tags
+}
+
+resource "aws_eks_access_entry" "human_viewer" {
+  cluster_name  = module.eks.cluster_name
+  principal_arn = aws_iam_role.eks_human_viewer.arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "human_viewer" {
+  cluster_name  = module.eks.cluster_name
+  principal_arn = aws_iam_role.eks_human_viewer.arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.human_viewer]
+}
+
 module "waf" {
   count   = local.controlroom.components.waf ? 1 : 0
   source  = "terraform-aws-modules/wafv2/aws"

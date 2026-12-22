@@ -27,3 +27,8 @@ output "cloudwatch_alerts_topic_arn" {
   description = "SNS topic receiving CloudWatch application alarm notifications."
   value       = try(aws_sns_topic.cloudwatch_alerts[0].arn, null)
 }
+
+output "eks_human_viewer_role_arn" {
+  description = "Assume this short-lived role from the account root session to view EKS workloads."
+  value       = aws_iam_role.eks_human_viewer.arn
+}

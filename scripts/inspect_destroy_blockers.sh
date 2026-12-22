@@ -24,6 +24,11 @@ printf '%s' "$ingress_json" | python3 -c 'import json,sys; items=json.load(sys.s
 ingress_stuck="$(printf '%s' "$ingress_json" | python3 -c 'import json,sys; items=json.load(sys.stdin).get("items", []); print("true" if any(i["metadata"].get("deletionTimestamp") and i["metadata"].get("finalizers") for i in items) else "false")')"
 [[ "$ingress_stuck" == "true" ]] && stuck="true"
 
+target_group_bindings_json="$(kubectl get targetgroupbindings.elbv2.k8s.aws --all-namespaces -o json)"
+printf '%s' "$target_group_bindings_json" | python3 -c 'import json,sys; items=json.load(sys.stdin).get("items", []); print("TargetGroupBindings:"); [print("%s/%s deletionTimestamp=%s finalizers=%s targetGroupARN=%s" % (i["metadata"].get("namespace"), i["metadata"].get("name"), i["metadata"].get("deletionTimestamp"), i["metadata"].get("finalizers", []), i.get("spec", {}).get("targetGroupARN", ""))) for i in items]'
+target_group_binding_stuck="$(printf '%s' "$target_group_bindings_json" | python3 -c 'import json,sys; items=json.load(sys.stdin).get("items", []); print("true" if any(i["metadata"].get("deletionTimestamp") and i["metadata"].get("finalizers") for i in items) else "false")')"
+[[ "$target_group_binding_stuck" == "true" ]] && stuck="true"
+
 if [[ "$stuck" == "true" ]]; then
   echo "A Kubernetes resource is already terminating with finalizers. Stopping before Terraform removes controllers; inspect the finalizers and associated AWS load balancers first." >&2
   exit 1
