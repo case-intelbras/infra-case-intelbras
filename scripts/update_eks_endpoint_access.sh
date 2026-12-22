@@ -28,6 +28,24 @@ if [[ $describe_status -ne 0 ]]; then
   exit "$describe_status"
 fi
 
+if [[ "$action" == "disable" ]]; then
+  endpoint_public_access="$(aws eks describe-cluster \
+    --name "$cluster" \
+    --region "$region" \
+    --query 'cluster.resourcesVpcConfig.endpointPublicAccess' \
+    --output text)"
+  endpoint_private_access="$(aws eks describe-cluster \
+    --name "$cluster" \
+    --region "$region" \
+    --query 'cluster.resourcesVpcConfig.endpointPrivateAccess' \
+    --output text)"
+
+  if [[ "${endpoint_public_access,,}" == "false" && "${endpoint_private_access,,}" == "true" ]]; then
+    echo "EKS public endpoint access is already disabled; no update is needed."
+    exit 0
+  fi
+fi
+
 if [[ "$action" == "enable" ]]; then
   vpc_config="endpointPublicAccess=true,endpointPrivateAccess=true,publicAccessCidrs=$cidr"
 else
