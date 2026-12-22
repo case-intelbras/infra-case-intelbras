@@ -4,7 +4,7 @@ O kube-prometheus-stack instala Prometheus Operator, Prometheus, Grafana, Alertm
 
 ## Alertas do CloudWatch
 
-O root de plataforma cria um tópico SNS `intelbras-case-lab-alerts` e o fluxo de add-ons configura alarmes CloudWatch depois que o healthcheck da aplicação e o ALB passam. O endereço de destino vem de `observability.alert_email`. Na primeira execução, confirme a assinatura SNS pelo link enviado ao e-mail; enquanto estiver pendente, os alarmes existem, mas as notificações ainda não chegam.
+O root de plataforma cria um tópico SNS criptografado com uma chave KMS customer-managed e o fluxo de add-ons configura alarmes CloudWatch depois que o healthcheck da aplicação e o ALB passam. O endereço de destino vem de `observability.alert_email`. Na primeira execução, confirme a assinatura SNS pelo link enviado ao e-mail; enquanto estiver pendente, os alarmes existem, mas as notificações ainda não chegam.
 
 Os alarmes usam métricas nativas do namespace `AWS/ApplicationELB`, sem Container Insights nem agente adicional:
 

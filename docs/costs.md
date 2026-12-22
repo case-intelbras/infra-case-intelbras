@@ -31,6 +31,8 @@ Valores não incluem transferência de dados de saída, processamento NAT, LCUs,
 
 O laboratório também cria quatro alarmes CloudWatch e um tópico SNS para e-mail quando o ALB está provisionado. Esses recursos têm cobrança pequena por alarme/notificação; não habilitamos Container Insights.
 
+O tópico SNS usa uma chave KMS customer-managed separada para que o CloudWatch possa publicar notificações criptografadas. Essa chave acrescenta aproximadamente US$ 1/mês enquanto o laboratório estiver provisionado; a chave é programada para exclusão no destroy.
+
 Fontes oficiais: [EKS](https://aws.amazon.com/eks/pricing/), [NAT/IPv4](https://aws.amazon.com/vpc/pricing/), [ALB](https://aws.amazon.com/elasticloadbalancing/pricing/), [WAF](https://aws.amazon.com/waf/pricing/), [ECR](https://aws.amazon.com/ecr/pricing/), [S3](https://aws.amazon.com/s3/pricing/), [KMS](https://aws.amazon.com/kms/pricing/), [transferência EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [gp3](https://docs.aws.amazon.com/prescriptive-guidance/latest/optimize-costs-microsoft-workloads/ebs-migrate-gp3.html).
 
 ## Trade-offs

@@ -8,7 +8,51 @@ locals {
 resource "aws_sns_topic" "cloudwatch_alerts" {
   count = local.controlroom.observability.cloudwatch_alerts_enabled ? 1 : 0
 
-  name = "${local.controlroom.project}-${local.controlroom.environment}-alerts"
+  name              = "${local.controlroom.project}-${local.controlroom.environment}-alerts"
+  kms_master_key_id = aws_kms_key.cloudwatch_alerts[0].arn
+  tags              = local.tags
+}
+
+resource "aws_kms_key" "cloudwatch_alerts" {
+  count = local.controlroom.observability.cloudwatch_alerts_enabled ? 1 : 0
+
+  description             = "KMS key for SNS notifications from CloudWatch application alarms."
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "EnableAccountIAMPolicies"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${local.controlroom.aws.account_id}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Sid       = "AllowSNSToUseKeyForAlertTopic"
+        Effect    = "Allow"
+        Principal = { Service = "sns.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.controlroom.aws.account_id }
+          ArnEquals    = { "aws:SourceArn" = "arn:aws:sns:${local.controlroom.aws.region}:${local.controlroom.aws.account_id}:${local.controlroom.project}-${local.controlroom.environment}-alerts" }
+        }
+      },
+      {
+        Sid       = "AllowCloudWatchToUseKeyForAlarmNotifications"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.controlroom.aws.account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:${local.controlroom.aws.region}:${local.controlroom.aws.account_id}:alarm:${local.controlroom.project}-${local.controlroom.environment}-*" }
+        }
+      }
+    ]
+  })
   tags = local.tags
 }
 
