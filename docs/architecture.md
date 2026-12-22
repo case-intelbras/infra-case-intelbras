@@ -6,7 +6,7 @@
 - Um NAT Gateway serve as subnets privadas para chamadas HTTPS às APIs Intelbras e acesso a endpoints externos. Essa opção reduz custo e cria ponto único de falha.
 - EKS com managed node group On-Demand, inicialmente dois `t3.medium` em subnets privadas sem IP público.
 - O endpoint do control plane mantém acesso privado e permite acesso público temporário durante cada workflow, limitado ao IPv4 `/32` de saída do job atual. O cleanup desabilita o endpoint público; workers e pods continuam sem IP público.
-- ALB público gerenciado pelo AWS Load Balancer Controller, compartilhado pelos Ingresses da aplicação e do Grafana. Para demonstração, Postman acessa `http://<hostname-do-ALB>/<rota>` e Grafana fica em `http://<hostname-do-ALB>/grafana/` na porta 80; nodes e pods permanecem em subnets privadas.
+- ALB público gerenciado pelo AWS Load Balancer Controller, compartilhado pelos Ingresses da aplicação, do Grafana e do Argo CD. Para demonstração, Postman acessa `http://<hostname-do-ALB>/<rota>`, Grafana fica em `/grafana/` e Argo CD em `/argocd/`, na porta 80; nodes e pods permanecem em subnets privadas.
 - Terraform cria uma Web ACL regional e suas regras. A associação ao ALB exige a anotação `alb.ingress.kubernetes.io/wafv2-acl-arn` no Ingress; o manifesto de teste atual ainda não faz essa associação.
 - ECR com criptografia, tag imutável, scan e lifecycle. O repositório persiste entre ciclos do laboratório por estado separado.
 - Parameter Store usa `SecureString`; após aplicar a plataforma, a pipeline cria o parâmetro com um marcador se ele ainda não existir e preserva o valor nas execuções seguintes. O token é inserido depois por canal seguro, sem passar por Terraform ou state.

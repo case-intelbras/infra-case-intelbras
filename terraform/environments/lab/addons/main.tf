@@ -40,9 +40,36 @@ resource "helm_release" "argocd" {
   timeout          = 900
 
   values = [yamlencode({
-    server  = { service = { type = "ClusterIP" } }
-    configs = { params = { "server.insecure" = true } }
+    global = { domain = "" }
+    server = {
+      service = { type = "ClusterIP" }
+      ingress = {
+        enabled          = true
+        controller       = "generic"
+        ingressClassName = "alb"
+        hostname         = ""
+        path             = "/argocd"
+        pathType         = "Prefix"
+        annotations = {
+          "alb.ingress.kubernetes.io/group.name"       = "intelbras-public"
+          "alb.ingress.kubernetes.io/group.order"      = "5"
+          "alb.ingress.kubernetes.io/scheme"           = "internet-facing"
+          "alb.ingress.kubernetes.io/target-type"      = "ip"
+          "alb.ingress.kubernetes.io/listen-ports"     = "[{\"HTTP\":80}]"
+          "alb.ingress.kubernetes.io/healthcheck-path" = "/healthz"
+          "alb.ingress.kubernetes.io/transforms.argocd-server" = jsonencode([{
+            type = "url-rewrite"
+            urlRewriteConfig = {
+              rewrites = [{ regex = "^/argocd/?(.*)$", replace = "/$1" }]
+            }
+          }])
+        }
+      }
+    }
+    configs = { params = { "server.insecure" = true, "server.basehref" = "/argocd" } }
   })]
+
+  depends_on = [helm_release.aws_load_balancer_controller]
 }
 
 resource "helm_release" "argocd_application" {
@@ -108,14 +135,14 @@ resource "helm_release" "monitoring" {
         path             = "/grafana"
         pathType         = "Prefix"
         annotations = {
-          "alb.ingress.kubernetes.io/group.name"                    = "intelbras-public"
-          "alb.ingress.kubernetes.io/group.order"                   = "10"
-          "alb.ingress.kubernetes.io/scheme"                        = "internet-facing"
-          "alb.ingress.kubernetes.io/target-type"                   = "ip"
-          "alb.ingress.kubernetes.io/listen-ports"                  = "[{\"HTTP\":80}]"
-          "alb.ingress.kubernetes.io/healthcheck-path"              = "/api/health"
+          "alb.ingress.kubernetes.io/group.name"       = "intelbras-public"
+          "alb.ingress.kubernetes.io/group.order"      = "10"
+          "alb.ingress.kubernetes.io/scheme"           = "internet-facing"
+          "alb.ingress.kubernetes.io/target-type"      = "ip"
+          "alb.ingress.kubernetes.io/listen-ports"     = "[{\"HTTP\":80}]"
+          "alb.ingress.kubernetes.io/healthcheck-path" = "/api/health"
           "alb.ingress.kubernetes.io/transforms.monitoring-grafana" = jsonencode([{
-            type             = "url-rewrite"
+            type = "url-rewrite"
             urlRewriteConfig = {
               rewrites = [{ regex = "^/grafana/?(.*)$", replace = "/$1" }]
             }

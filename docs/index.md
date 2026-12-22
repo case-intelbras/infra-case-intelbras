@@ -31,7 +31,7 @@ Arquitetura, segurança e operação do ambiente Kubernetes que executa a API do
 
 -   :material-chart-box-outline: **Observabilidade**
 
-    Prometheus interno e Grafana autenticado via rota `/grafana` do ALB da aplicação.
+    Grafana em `/grafana` e Argo CD em `/argocd` no ALB compartilhado; Prometheus interno.
 
 </div>
 
@@ -49,7 +49,8 @@ flowchart TB
   GH[GitHub Actions<br/>OIDC] --> ECR[Amazon ECR]
   GH --> EKS[EKS API<br/>acesso restrito]
   ECR --> App
-  Git[Repositório da aplicação] --> Argo[Argo CD]
+  Git[Repositório da aplicação] --> Argo[Argo CD autenticado<br/>/argocd]
+  ALB --> Argo
   Argo --> App
   EKS --> Nodes[2 workers t3.medium<br/>privados em 2 AZs]
   Nodes --> NAT[NAT Gateway único]
