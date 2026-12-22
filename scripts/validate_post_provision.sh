@@ -7,8 +7,35 @@ desired_nodes="${3:?desired node count required}"
 ecr_repository="${4:?ECR repository name required}"
 
 aws eks wait cluster-active --name "$cluster" --region "$region"
-nodegroup_status="$(aws eks describe-nodegroup --cluster-name "$cluster" --nodegroup-name "${cluster}-workers" --region "$region" --query 'nodegroup.status' --output text)"
-[[ "$nodegroup_status" == "ACTIVE" ]] || { echo "managed node group status=$nodegroup_status" >&2; exit 1; }
+nodegroup_name="${cluster}-workers"
+nodegroup_status=""
+for attempt in $(seq 1 30); do
+  nodegroup_status="$(aws eks describe-nodegroup \
+    --cluster-name "$cluster" \
+    --nodegroup-name "$nodegroup_name" \
+    --region "$region" \
+    --query 'nodegroup.status' \
+    --output text 2>/dev/null || true)"
+
+  if [[ "$nodegroup_status" == "ACTIVE" ]]; then
+    break
+  fi
+  if [[ "$nodegroup_status" == "CREATE_FAILED" || "$nodegroup_status" == "DELETE_FAILED" || "$nodegroup_status" == "DEGRADED" ]]; then
+    echo "managed node group $nodegroup_name entered status=$nodegroup_status" >&2
+    exit 1
+  fi
+
+  if [[ "$attempt" -lt 30 ]]; then
+    echo "Waiting for managed node group $nodegroup_name (status=${nodegroup_status:-not visible yet}, attempt $attempt/30)..."
+    sleep 20
+  fi
+done
+
+if [[ "$nodegroup_status" != "ACTIVE" ]]; then
+  existing_nodegroups="$(aws eks list-nodegroups --cluster-name "$cluster" --region "$region" --query 'nodegroups' --output text 2>&1 || true)"
+  echo "managed node group $nodegroup_name did not become ACTIVE within 10 minutes (last status=${nodegroup_status:-not found}); node groups reported by EKS: ${existing_nodegroups:-none or unavailable}" >&2
+  exit 1
+fi
 
 aws eks update-kubeconfig --name "$cluster" --region "$region" >/dev/null
 kubectl wait --for=condition=Ready nodes --all --timeout=10m
