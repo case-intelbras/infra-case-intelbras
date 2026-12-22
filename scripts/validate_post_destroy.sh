@@ -8,11 +8,11 @@ environment="${4:?environment tag required}"
 
 for attempt in $(seq 1 20); do
   cluster_exists="$(aws eks list-clusters --region "$region" --query "contains(clusters, '$cluster')" --output text)"
-  resources="$(aws resourcegroupstaggingapi get-resources \
+  candidates="$(aws resourcegroupstaggingapi get-resources \
     --region "$region" \
     --tag-filters "Key=Project,Values=$project" "Key=Environment,Values=$environment" \
-    --query 'ResourceTagMappingList[].ResourceARN' --output json | \
-    python3 -c 'import json,sys; arns=json.load(sys.stdin); print("\n".join(a for a in arns if ":repository/" not in a and ":bucket/" not in a))')"
+    --query 'ResourceTagMappingList[].ResourceARN' --output json)"
+  resources="$(printf '%s' "$candidates" | python3 scripts/check_tagged_resource.py "$region")"
   if [[ "$cluster_exists" == "False" && -z "$resources" ]]; then
     echo "Post-destroy verification passed: cluster and tagged disposable resources are absent. Persistent ECR and bootstrap state are excluded."
     exit 0

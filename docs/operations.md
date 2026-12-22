@@ -10,6 +10,8 @@ O bootstrap da conta pessoal `231000399059` é uma stack CloudFormation separada
 
 Os outputs da stack incluem bucket e ARNs das roles. O nome do bucket já corresponde ao `controlroom.yaml`: `intelbras-case-tfstate-231000399059-us-east-1`. O bucket e a chave KMS têm `DeletionPolicy: Retain` e não são removidos ao destruir o laboratório nem ao excluir a stack; a remoção completa exigirá um procedimento de teardown separado, após preservar o state. A chave KMS continua gerando custo enquanto existir.
 
+Ao atualizar uma stack bootstrap existente, configure `ApplicationParameterPath` com o mesmo valor de `security.parameter_path` no `controlroom.yaml`. Isso concede à role apply/destroy acesso somente ao parâmetro que a pipeline cria.
+
 A role de infraestrutura permite ações amplas nos serviços necessários ao Terraform e criação/gestão de roles IAM com prefixo `intelbras-*`, além do acesso ao state. Isso evita `AdministratorAccess`, mas ainda é uma permissão forte para a conta; use uma conta dedicada ao case e revise as permissões antes de criar a stack. A role ECR da aplicação só pode obter token ECR e publicar no repositório configurado.
 
 Configurar no GitHub os Environments `infrastructure-apply` e `infrastructure-destroy` com revisores obrigatórios e branch `main`. A role apply só aceita tokens OIDC desses Environments; a role plan aceita somente a branch `main`. Não criar access keys.
@@ -18,7 +20,7 @@ Configurar no GitHub os Environments `infrastructure-apply` e `infrastructure-de
 
 1. Confirme que `aws.account_id` é `231000399059` e corresponde à conta AWS configurada no bootstrap.
 2. O workflow descobre o IPv4 de saída do runner atual e permite somente esse `/32` durante o job; não configure CIDR amplo no YAML.
-3. O repositório configurado é `case-intelbras/app-case-intelbras`; confirme que ele contém manifests no caminho `kubernetes` antes de habilitar `application.gitops_enabled`.
+3. O repositório `case-intelbras/app-case-intelbras` publica os manifests em `kubernetes/`; confirme que a tag da imagem imutável existe no ECR antes de atualizar o `image` do Deployment.
 4. Revise região, AZs, CIDRs, tamanhos, versões e dependências.
 5. Mantenha `destroy: false` para provisionar/atualizar.
 
@@ -32,7 +34,7 @@ O endpoint público do EKS é habilitado somente durante um job e limitado a seu
 2. O workflow valida YAML, conta AWS e estado atual, gera plano legível nos logs e produz um resumo IA sem valores de atributos.
 3. Revise os planos de plataforma/ECR e o artifact protegido de curta duração. O job de execução aguarda aprovação em `infrastructure-apply`, assume a role apply e aplica exatamente esses planos.
 4. Depois que o EKS existe, um job com a role plan gera e registra o plano dos add-ons. O job que os aplica pede uma segunda aprovação no mesmo Environment, pois esse plano só pode ser calculado após a criação do cluster.
-5. A validação verifica componentes, nodes e identities.
+5. A validação verifica componentes, nodes e identities; com GitOps habilitado, aguarda o Deployment, o ALB e consulta `/health` pelo endereço público.
 6. Consulte os outputs e resumos na execução; não são publicados segredos.
 
 ## Destruir
@@ -41,8 +43,12 @@ O endpoint público do EKS é habilitado somente durante um job e limitado a seu
 2. Inicie manualmente o workflow e confira conta, ambiente e flag exibidos.
 3. Revise o plano de destruição nos logs e no artifact de curta duração, inclusive o que será preservado. O job destrutivo aguarda aprovação em `infrastructure-destroy` antes de assumir a role de apply/destroy.
 4. Só depois da aprovação o workflow desliga auto-sync do Argo CD, remove recursos Kubernetes/controller, destrói `addons` e então `platform`.
-5. Verifica recursos do ambiente por state, nomes e tags. O bootstrap e ECR persistente não são apagados.
+5. A verificação pós-destroy usa tags somente para encontrar candidatos e confirma instâncias, NAT Gateways, volumes, ENIs, security groups e chaves KMS nas APIs nativas. Estados terminais e recursos persistentes (ECR, bucket/chave de state e OIDC do bootstrap) não bloqueiam a conclusão; erros de permissão continuam falhando o job.
 6. Revise no resumo eventuais resíduos e custos. ECR pode ser removido somente por procedimento explícito separado.
+
+Os testes simulados do verificador podem ser executados com `python3 -m unittest scripts/test_check_tagged_resource.py` e não fazem chamadas AWS.
+
+Depois de uma execução de apply bem-sucedida, preencha o `SecureString` criado pela pipeline via AWS Systems Manager, substituindo `PENDING_MANUAL_SECRET`; novas execuções da pipeline preservam o valor existente. O parâmetro não é removido pelo destroy do laboratório e deve ser excluído manualmente se não for mais necessário.
 
 Planos Terraform podem conter dados sensíveis. Devem ser artifacts privados, com retenção curta e acesso restrito ao workflow aprovado. O plano que será aplicado deve corresponder ao commit e à configuração validados. O plano legível aparece nos logs e no artifact por um dia. A role plan só escreve objetos `.tflock` para o locking S3, além de ler state e metadados AWS. Uma role de endpoint separada altera temporariamente o acesso de rede do cluster.
 

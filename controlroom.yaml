@@ -1,6 +1,6 @@
 project: intelbras-case
 environment: lab
-destroy: true
+destroy: false
 
 aws:
   account_id: "231000399059"
@@ -72,7 +72,7 @@ application:
   manifests_path: kubernetes
   namespace: intelbras-app
   service_account: intelbras-app
-  gitops_enabled: false # Ative quando o repositório da aplicação publicar manifests em manifests_path.
+  gitops_enabled: true
 
 github:
   infrastructure_repository: case-intelbras/infra-case-intelbras

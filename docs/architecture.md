@@ -7,9 +7,9 @@
 - EKS com managed node group On-Demand, inicialmente dois `t3.medium` em subnets privadas sem IP público.
 - O endpoint do control plane mantém acesso privado e permite acesso público temporário durante cada workflow, limitado ao IPv4 `/32` de saída do job atual. O cleanup desabilita o endpoint público; workers e pods continuam sem IP público.
 - ALB público gerenciado exclusivamente pelo AWS Load Balancer Controller a partir de Ingress no repositório da aplicação. Para demonstração, Postman acessa `http://<hostname-do-ALB>/<rota>` na porta 80; nodes e pods permanecem em subnets privadas.
-- Terraform cria uma Web ACL regional e suas regras; o Ingress passa o ARN com `alb.ingress.kubernetes.io/wafv2-acl-arn`, deixando a associação ao controller.
+- Terraform cria uma Web ACL regional e suas regras. A associação ao ALB exige a anotação `alb.ingress.kubernetes.io/wafv2-acl-arn` no Ingress; o manifesto de teste atual ainda não faz essa associação.
 - ECR com criptografia, tag imutável, scan e lifecycle. O repositório persiste entre ciclos do laboratório por estado separado.
-- Parameter Store usa `SecureString`; o Terraform cria role/associação e policy de leitura para o caminho configurado, mas não cria o parâmetro sem valor nem recebe o token. Um procedimento seguro separado precisa inserir o valor antes da aplicação.
+- Parameter Store usa `SecureString`; após aplicar a plataforma, a pipeline cria o parâmetro com um marcador se ele ainda não existir e preserva o valor nas execuções seguintes. O token é inserido depois por canal seguro, sem passar por Terraform ou state.
 
 ## Estados e ordem
 
@@ -37,7 +37,7 @@ O Kubernetes gerenciado pela AWS tem ciclo de suporte: a versão em extended sup
 
 O runner GitHub-hosted padrão tem egress variável. A role plan é read-only na AWS e pode ler recursos Kubernetes necessários ao Helm, mas só escreve objetos `.tflock` no state. Uma role separada permite temporariamente o `/32` do runner no endpoint EKS. Após aprovação do Environment, o job apply/destroy assume sua própria role com permissão de mutação. O cleanup tenta fechar o acesso público e o endpoint privado fica ativo.
 
-O repositório da aplicação informado é [`case-intelbras/app-case-intelbras`](https://github.com/case-intelbras/app-case-intelbras). Na inspeção atual ele contém somente `.gitignore` e `README.md`, sem manifests; por isso `application.gitops_enabled` começa em `false`. Argo CD será instalado e a integração declarativa será ativada quando os manifests existirem no caminho configurado.
+O repositório da aplicação é [`case-intelbras/app-case-intelbras`](https://github.com/case-intelbras/app-case-intelbras). Argo CD sincroniza `kubernetes/` da branch `main`, incluindo Deployment, Service e Ingress para a imagem ECR fixada por SHA. O Ingress usa o AWS Load Balancer Controller para criar um ALB público.
 
 ## Limites da aplicação
 
