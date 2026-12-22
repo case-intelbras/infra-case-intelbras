@@ -424,6 +424,11 @@ Resources:
                   - tag:GetResources
                   - sts:GetCallerIdentity
                 Resource: '*'
+              - Sid: ReadApplicationTokenParameter
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ApplicationParameterPath}'
               - Sid: ReadEKSClusterCloudWatchLogGroupTags
                 Effect: Allow
                 Action:
