@@ -62,6 +62,7 @@ jobs:
       gitops_enabled: ${{ steps.config.outputs.gitops_enabled }}
       project: ${{ steps.config.outputs.project }}
       environment_name: ${{ steps.config.outputs.environment }}
+      cluster_exists: ${{ steps.cluster.outputs.exists }}
     steps:
       - name: Baixar o código da branch selecionada
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -87,13 +88,34 @@ jobs:
       - id: runner_ip
         name: Descobrir o IPv4 público de saída deste runner
         run: bash scripts/get_runner_egress_ipv4.sh
+      - id: cluster
+        name: Detectar se o cluster EKS ainda existe
+        if: steps.config.outputs.destroy == 'true'
+        env:
+          CLUSTER_NAME: ${{ steps.config.outputs.cluster_name }}
+          AWS_REGION: ${{ steps.config.outputs.region }}
+        run: |
+          error_file="$(mktemp)"
+          if aws eks describe-cluster --name "$CLUSTER_NAME" --region "$AWS_REGION" >/dev/null 2>"$error_file"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "EKS cluster exists; Kubernetes add-ons will be destroyed before platform resources."
+          elif grep -Eq 'ResourceNotFoundException|No cluster found for name' "$error_file"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "EKS cluster is absent; Kubernetes add-on operations will be skipped."
+          else
+            cat "$error_file" >&2
+            exit 1
+          fi
+          rm -f "$error_file"
       - name: Assumir role restrita ao acesso temporário do endpoint EKS
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        if: steps.config.outputs.destroy == 'false' || steps.cluster.outputs.exists == 'true'
         with:
           role-to-assume: ${{ steps.config.outputs.endpoint_role_arn }}
           aws-region: ${{ steps.config.outputs.region }}
           role-session-name: gha-eks-endpoint-plan
       - name: Liberar temporariamente o IPv4 deste runner no endpoint EKS
+        if: steps.config.outputs.destroy == 'false' || steps.cluster.outputs.exists == 'true'
         env:
           RUNNER_PUBLIC_CIDR: ${{ steps.runner_ip.outputs.runner_public_cidr }}
           CLUSTER_NAME: ${{ steps.config.outputs.cluster_name }}
@@ -141,7 +163,7 @@ jobs:
           terraform -chdir=terraform/environments/lab/persistent plan -input=false -out="$GITHUB_WORKSPACE/persistent.tfplan"
           terraform -chdir=terraform/environments/lab/persistent show -no-color "$GITHUB_WORKSPACE/persistent.tfplan" | tee "$GITHUB_WORKSPACE/persistent-plan.txt"
       - name: Gerar plano de destruição dos add-ons Kubernetes
-        if: steps.config.outputs.destroy == 'true'
+        if: steps.config.outputs.destroy == 'true' && steps.cluster.outputs.exists == 'true'
         env:
           STATE_BUCKET: ${{ steps.config.outputs.state_bucket }}
           STATE_KEY: ${{ steps.config.outputs.addons_key }}
@@ -155,13 +177,13 @@ jobs:
           terraform -chdir=terraform/environments/lab/addons show -no-color "$GITHUB_WORKSPACE/addons.tfplan" | tee "$GITHUB_WORKSPACE/addons-plan.txt"
       - name: Assumir role de endpoint para fechar o acesso temporário
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
-        if: always()
+        if: always() && (steps.config.outputs.destroy == 'false' || steps.cluster.outputs.exists == 'true')
         with:
           role-to-assume: ${{ steps.config.outputs.endpoint_role_arn }}
           aws-region: ${{ steps.config.outputs.region }}
           role-session-name: gha-eks-endpoint-plan-cleanup
       - name: Fechar acesso público temporário ao endpoint EKS após o plan
-        if: always()
+        if: always() && (steps.config.outputs.destroy == 'false' || steps.cluster.outputs.exists == 'true')
         env:
           RUNNER_PUBLIC_CIDR: ${{ steps.runner_ip.outputs.runner_public_cidr }}
           CLUSTER_NAME: ${{ steps.config.outputs.cluster_name }}
@@ -253,18 +275,22 @@ jobs:
       - name: "Aplicar destruição aprovada: add-ons Kubernetes e depois plataforma AWS"
         if: needs.plan.outputs.destroy == 'true'
         run: |
-          RUNNER_PUBLIC_CIDR="${{ steps.runner_ip.outputs.runner_public_cidr }}" bash scripts/update_eks_endpoint_access.sh enable "${{ needs.plan.outputs.cluster_name }}" "${{ needs.plan.outputs.region }}"
-          bash scripts/inspect_destroy_blockers.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.cluster_name }}"
-          terraform -chdir=terraform/environments/lab/addons init -input=false \
-            -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.addons_key }}" \
-            -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
+          if [ "${{ needs.plan.outputs.cluster_exists }}" = "true" ]; then
+            RUNNER_PUBLIC_CIDR="${{ steps.runner_ip.outputs.runner_public_cidr }}" bash scripts/update_eks_endpoint_access.sh enable "${{ needs.plan.outputs.cluster_name }}" "${{ needs.plan.outputs.region }}"
+            bash scripts/inspect_destroy_blockers.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.cluster_name }}"
+            terraform -chdir=terraform/environments/lab/addons init -input=false \
+              -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.addons_key }}" \
+              -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
+            terraform -chdir=terraform/environments/lab/addons apply -input=false "$GITHUB_WORKSPACE/addons.tfplan"
+          else
+            echo "EKS cluster is absent; skipping Kubernetes add-on destroy."
+          fi
           terraform -chdir=terraform/environments/lab/platform init -input=false \
             -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.platform_key }}" \
             -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
-          terraform -chdir=terraform/environments/lab/addons apply -input=false "$GITHUB_WORKSPACE/addons.tfplan"
           terraform -chdir=terraform/environments/lab/platform apply -input=false "$GITHUB_WORKSPACE/platform.tfplan"
       - name: Fechar acesso público temporário ao endpoint EKS ao terminar
-        if: always()
+        if: always() && (needs.plan.outputs.destroy == 'false' || needs.plan.outputs.cluster_exists == 'true')
         env:
           RUNNER_PUBLIC_CIDR: ${{ steps.runner_ip.outputs.runner_public_cidr }}
           CLUSTER_NAME: ${{ needs.plan.outputs.cluster_name }}
