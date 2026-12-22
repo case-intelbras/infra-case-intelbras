@@ -26,7 +26,7 @@ def main() -> int:
     with path.open(encoding="utf-8") as stream:
         cfg = yaml.safe_load(stream)
     require(isinstance(cfg, dict), "raiz YAML deve ser um objeto")
-    for field in ("project", "environment", "destroy", "aws", "network", "eks", "components", "security", "terraform", "tags", "iam"):
+    for field in ("project", "environment", "destroy", "aws", "network", "eks", "components", "security", "observability", "terraform", "tags", "iam"):
         require(field in cfg, f"campo obrigatório ausente: {field}")
     require(type(cfg["destroy"]) is bool, "destroy deve ser booleano YAML")
     aws = cfg["aws"]
@@ -61,6 +61,11 @@ def main() -> int:
     require(type(cfg["application"].get("gitops_enabled")) is bool, "application.gitops_enabled deve ser booleano")
     require(not cfg["application"]["gitops_enabled"] or components.get("argocd", False), "application.gitops_enabled requer Argo CD")
     require(type(cfg["security"].get("waf_rate_limit")) is int and cfg["security"]["waf_rate_limit"] >= 100, "security.waf_rate_limit deve ser inteiro >= 100")
+    observability = cfg["observability"]
+    require(type(observability.get("cloudwatch_alerts_enabled")) is bool, "observability.cloudwatch_alerts_enabled deve ser booleano")
+    alert_email = observability.get("alert_email", "")
+    require(isinstance(alert_email, str), "observability.alert_email deve ser texto")
+    require(not observability["cloudwatch_alerts_enabled"] or re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", alert_email) is not None, "observability.alert_email deve ser um endereço válido quando os alertas CloudWatch estiverem habilitados")
     require(isinstance(cfg.get("tags"), dict) and bool(cfg["tags"]), "tags deve ser um mapa não vazio")
     require(type(cfg["terraform"]["backend"].get("use_lockfile")) is bool, "terraform.backend.use_lockfile deve ser booleano")
     for role_key in ("plan_role_name", "apply_role_name", "endpoint_role_name"):

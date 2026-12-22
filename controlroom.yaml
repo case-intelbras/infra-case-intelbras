@@ -60,6 +60,8 @@ observability:
   prometheus_storage_enabled: false
   grafana_persistence: false
   resource_profile: small
+  cloudwatch_alerts_enabled: true
+  alert_email: zildoo.c@gmail.com
 
 security:
   workload_identity: pod_identity

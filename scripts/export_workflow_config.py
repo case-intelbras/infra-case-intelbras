@@ -31,6 +31,9 @@ values = {
     "parameter_store_enabled": str(config["security"]["parameter_store"]).lower(),
     "parameter_path": config["security"]["parameter_path"],
     "gitops_enabled": str(config["application"]["gitops_enabled"]).lower(),
+    "cloudwatch_alerts_enabled": str(config["observability"]["cloudwatch_alerts_enabled"]).lower(),
+    "alert_email": config["observability"]["alert_email"],
+    "application_namespace": config["application"]["namespace"],
 }
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
     for key, value in values.items():

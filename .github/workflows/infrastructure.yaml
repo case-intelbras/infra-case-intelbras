@@ -62,6 +62,9 @@ jobs:
       gitops_enabled: ${{ steps.config.outputs.gitops_enabled }}
       project: ${{ steps.config.outputs.project }}
       environment_name: ${{ steps.config.outputs.environment }}
+      cloudwatch_alerts_enabled: ${{ steps.config.outputs.cloudwatch_alerts_enabled }}
+      alert_email: ${{ steps.config.outputs.alert_email }}
+      application_namespace: ${{ steps.config.outputs.application_namespace }}
       cluster_exists: ${{ steps.cluster.outputs.exists }}
     steps:
       - name: Baixar o código da branch selecionada
@@ -285,6 +288,7 @@ jobs:
           else
             echo "EKS cluster is absent; skipping Kubernetes add-on destroy."
           fi
+          bash scripts/delete_cloudwatch_alerts.sh "${{ needs.plan.outputs.region }}" "${{ needs.plan.outputs.project }}" "${{ needs.plan.outputs.environment_name }}"
           terraform -chdir=terraform/environments/lab/platform init -input=false \
             -backend-config="bucket=${{ needs.plan.outputs.state_bucket }}" -backend-config="key=${{ needs.plan.outputs.platform_key }}" \
             -backend-config="region=${{ needs.plan.outputs.region }}" -backend-config="encrypt=true" -backend-config="use_lockfile=true"
@@ -440,6 +444,16 @@ jobs:
           ENABLE_PARAMETER_STORE: ${{ needs.plan.outputs.parameter_store_enabled }}
           ENABLE_GITOPS: ${{ needs.plan.outputs.gitops_enabled }}
         run: bash scripts/validate_post_provision.sh "$AWS_REGION" "$EKS_CLUSTER_NAME" "$DESIRED_NODES" "$ECR_REPOSITORY"
+      - name: Configurar alarmes nativos do CloudWatch e notificação por e-mail
+        if: needs.plan.outputs.cloudwatch_alerts_enabled == 'true'
+        env:
+          AWS_REGION: ${{ needs.plan.outputs.region }}
+          EKS_CLUSTER_NAME: ${{ needs.plan.outputs.cluster_name }}
+          APP_NAMESPACE: ${{ needs.plan.outputs.application_namespace }}
+          PROJECT_NAME: ${{ needs.plan.outputs.project }}
+          ENVIRONMENT_NAME: ${{ needs.plan.outputs.environment_name }}
+          ALERT_EMAIL: ${{ needs.plan.outputs.alert_email }}
+        run: bash scripts/configure_cloudwatch_alerts.sh "$AWS_REGION" "$EKS_CLUSTER_NAME" "$APP_NAMESPACE" "$PROJECT_NAME" "$ENVIRONMENT_NAME" "$ALERT_EMAIL"
       - name: Fechar acesso público temporário ao endpoint EKS ao terminar
         if: always()
         env:

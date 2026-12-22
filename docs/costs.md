@@ -29,6 +29,10 @@ Com essas suposições, a parcela do laboratório ligado fica perto de US$ 0,277
 
 Valores não incluem transferência de dados de saída, processamento NAT, LCUs, logs, ECR além do armazenamento estimado, nem variabilidade de endereços/tempo de associação. A chave KMS bootstrap é persistente e cobra mesmo com o laboratório destruído. Em 01/02/2027, o WAF muda para cobrança de US$ 0,01 por hora por recurso protegido mais requests, sem cobrança por ACL/regras; com um ALB, a parcela horária do laboratório cai cerca de US$ 0,001. EKS, EC2, NAT, ALB, WAF e IPv4 são majoritariamente proporcionais ao tempo provisionado; NAT/ALB/WAF têm componentes de volume; ECR, S3 e EBS dependem de armazenamento. A remoção completa de EKS reduz custos, mas ECR persistente, state bucket, chave KMS e imagens continuam gerando cobranças. Dados para APIs Intelbras passam pelo NAT e podem gerar tanto processamento NAT quanto saída internet.
 
+O laboratório também cria quatro alarmes CloudWatch e um tópico SNS para e-mail quando o ALB está provisionado. Esses recursos têm cobrança pequena por alarme/notificação; não habilitamos Container Insights.
+
+O tópico SNS usa uma chave KMS customer-managed separada para que o CloudWatch possa publicar notificações criptografadas. Essa chave acrescenta aproximadamente US$ 1/mês enquanto o laboratório estiver provisionado; a chave é programada para exclusão no destroy.
+
 Fontes oficiais: [EKS](https://aws.amazon.com/eks/pricing/), [NAT/IPv4](https://aws.amazon.com/vpc/pricing/), [ALB](https://aws.amazon.com/elasticloadbalancing/pricing/), [WAF](https://aws.amazon.com/waf/pricing/), [ECR](https://aws.amazon.com/ecr/pricing/), [S3](https://aws.amazon.com/s3/pricing/), [KMS](https://aws.amazon.com/kms/pricing/), [transferência EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [gp3](https://docs.aws.amazon.com/prescriptive-guidance/latest/optimize-costs-microsoft-workloads/ebs-migrate-gp3.html).
 
 ## Trade-offs

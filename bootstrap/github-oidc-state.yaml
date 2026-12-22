@@ -203,6 +203,31 @@ Resources:
                 Action:
                   - logs:TagResource
                 Resource: '*'
+              - Sid: ManageCloudWatchApplicationAlarms
+                Effect: Allow
+                Action:
+                  - cloudwatch:PutMetricAlarm
+                  - cloudwatch:DeleteAlarms
+                Resource: '*'
+              - Sid: ManageCloudWatchAlertTopic
+                Effect: Allow
+                Action:
+                  - sns:CreateTopic
+                  - sns:DeleteTopic
+                  - sns:GetTopicAttributes
+                  - sns:SetTopicAttributes
+                  - sns:ListTagsForResource
+                  - sns:TagResource
+                  - sns:UntagResource
+                  - sns:ListSubscriptionsByTopic
+                  - sns:Subscribe
+                Resource: !Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${ProjectName}-lab-alerts'
+              - Sid: DiscoverApplicationLoadBalancerForAlarms
+                Effect: Allow
+                Action:
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTargetGroups
+                Resource: '*'
               - Sid: ManagePersistentApplicationRepository
                 Effect: Allow
                 Action:
@@ -320,7 +345,7 @@ Resources:
                   - kms:Decrypt
                   - kms:GenerateDataKey
                 Resource: !GetAtt TerraformStateKey.Arn
-              - Sid: CreateTaggedEKSClusterEncryptionKey
+              - Sid: CreateTaggedLabEncryptionKey
                 Effect: Allow
                 Action: kms:CreateKey
                 Resource: '*'
@@ -330,7 +355,7 @@ Resources:
                     aws:RequestTag/Environment: lab
                     kms:KeySpec: SYMMETRIC_DEFAULT
                     kms:KeyUsage: ENCRYPT_DECRYPT
-              - Sid: TagNewEKSClusterEncryptionKey
+              - Sid: TagNewLabEncryptionKey
                 Effect: Allow
                 Action: kms:TagResource
                 Resource: !Sub 'arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*'
@@ -338,7 +363,7 @@ Resources:
                   StringEquals:
                     aws:RequestTag/Project: !Ref ProjectName
                     aws:RequestTag/Environment: lab
-              - Sid: ManageTaggedEKSClusterEncryptionKey
+              - Sid: ManageTaggedLabEncryptionKey
                 Effect: Allow
                 Action:
                   - kms:CancelKeyDeletion
@@ -412,6 +437,8 @@ Resources:
                   - ec2:List*
                   - eks:Describe*
                   - eks:List*
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTargetGroups
                   - wafv2:Get*
                   - wafv2:List*
                   - ecr:DescribeImages
@@ -421,9 +448,23 @@ Resources:
                   - iam:Get*
                   - iam:List*
                   - logs:DescribeLogGroups
+                  - sns:GetTopicAttributes
+                  - sns:ListTagsForResource
                   - tag:GetResources
                   - sts:GetCallerIdentity
                 Resource: '*'
+              - Sid: ReadCloudWatchAlertsKMSKey
+                Effect: Allow
+                Action:
+                  - kms:DescribeKey
+                  - kms:GetKeyPolicy
+                  - kms:GetKeyRotationStatus
+                  - kms:ListResourceTags
+                Resource: !Sub 'arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Project: !Ref ProjectName
+                    aws:ResourceTag/Environment: lab
               - Sid: ReadApplicationTokenParameter
                 Effect: Allow
                 Action:
