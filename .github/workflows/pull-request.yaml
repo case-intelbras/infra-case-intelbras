@@ -42,6 +42,8 @@ jobs:
         uses: terraform-linters/setup-tflint@19a52fbac37dacb22a09518e4ef6ee234f2d4987 # v4.0.0
       - name: Inicializar regras AWS e analisar todos os módulos Terraform
         run: tflint --init && tflint --recursive
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Procurar segredos no histórico completo do Git com Gitleaks
         run: >-
           docker run --rm
