@@ -9,6 +9,7 @@
 - A role apply/destroy já permite `ec2:Describe*` e `kms:DescribeKey`, usados pela verificação pós-destroy após a descoberta de candidatos via `tag:GetResources`. A condição de tags de `kms:DescribeKey` limita a consulta à chave gerenciada pelo projeto; a chave persistente do state não recebe essas tags e fica fora dos candidatos.
 - EKS Pod Identity associa uma role a cada service account relevante. O agente é pré-requisito e será instalado como EKS add-on. [Guia AWS de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identity-association.html).
 - A role da aplicação pode ler apenas o ARN/path do token necessário. Descriptografia KMS será limitada ao recurso/chave aplicável; escrita fica reservada a uma identidade de renovação futura.
+- As roles de infraestrutura recebem acesso ao parâmetro configurado por caminho exato: plan somente `ssm:GetParameter`, apply/destroy `ssm:GetParameter` e `ssm:PutParameter`. A role de plan não recebe `kms:Decrypt` para o token.
 
 ## Segredos
 
