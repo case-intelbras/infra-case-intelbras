@@ -9,6 +9,10 @@ data "aws_iam_role" "infrastructure_plan" {
   name = local.controlroom.iam.plan_role_name
 }
 
+data "aws_iam_role" "infrastructure_apply" {
+  name = local.controlroom.iam.apply_role_name
+}
+
 module "networking" {
   source  = "terraform-aws-modules/vpc/aws"
   version = "6.5.1"
@@ -69,6 +73,15 @@ module "eks" {
             type       = "namespace"
             namespaces = ["kube-system", "argocd", "monitoring"]
           }
+        }
+      }
+    }
+    infrastructure_apply = {
+      principal_arn = data.aws_iam_role.infrastructure_apply.arn
+      policy_associations = {
+        cluster_admin = {
+          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = { type = "cluster" }
         }
       }
     }
