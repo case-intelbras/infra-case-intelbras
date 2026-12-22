@@ -46,6 +46,29 @@ class ResourceCheckTests(unittest.TestCase):
         self.assertFalse(check.confirmed_active("arn:aws:ecr:r:a:repository/app", "r"))
         self.assertFalse(check.confirmed_active("arn:aws:s3:::state-bucket", "r"))
 
+    @patch.object(check, "aws_json", return_value=None)
+    def test_deleted_cluster_pod_identity_candidates_are_ignored(self, aws):
+        arns = [
+            "arn:aws:eks:us-east-1:231000399059:podidentityassociation/intelbras-eks/a-xieoo049rygfsk5jw",
+            "arn:aws:eks:us-east-1:231000399059:podidentityassociation/intelbras-eks/a-cuoxmwsu4bipo2av9",
+        ]
+
+        self.assertTrue(all(not check.confirmed_active(arn, "us-east-1") for arn in arns))
+        self.assertEqual(aws.call_count, 2)
+        aws.assert_any_call([
+            "eks", "describe-pod-identity-association", "--region", "us-east-1",
+            "--cluster-name", "intelbras-eks", "--association-id", "a-xieoo049rygfsk5jw",
+        ])
+
+    @patch.object(check, "aws_json")
+    def test_active_pod_identity_association_remains_a_candidate(self, aws):
+        aws.return_value = {"association": {"associationId": "a-active"}}
+
+        self.assertTrue(check.confirmed_active(
+            "arn:aws:eks:us-east-1:231000399059:podidentityassociation/intelbras-eks/a-active",
+            "us-east-1",
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()
