@@ -42,7 +42,7 @@ O endpoint público do EKS é habilitado somente durante um job e limitado a seu
 1. Em alteração revisada, configure `destroy: true`; esse commit por si só não dispara remoção.
 2. Inicie manualmente o workflow e confira conta, ambiente e flag exibidos.
 3. Revise o plano de destruição nos logs e no artifact de curta duração, inclusive o que será preservado. O job destrutivo aguarda aprovação em `infrastructure-destroy` antes de assumir a role de apply/destroy.
-4. Só depois da aprovação o workflow desliga auto-sync do Argo CD, remove recursos Kubernetes/controller, destrói `addons` e então `platform`.
+4. Só depois da aprovação o workflow destrói `addons` e então `platform`. O Argo CD remove a aplicação e seu Ingress antes do AWS Load Balancer Controller, para o controller limpar o ALB antes de ser removido.
 5. A verificação pós-destroy usa tags somente para encontrar candidatos e confirma instâncias, NAT Gateways, volumes, ENIs, security groups e chaves KMS nas APIs nativas. Estados terminais e recursos persistentes (ECR, bucket/chave de state e OIDC do bootstrap) não bloqueiam a conclusão; erros de permissão continuam falhando o job.
 6. Revise no resumo eventuais resíduos e custos. ECR pode ser removido somente por procedimento explícito separado.
 
